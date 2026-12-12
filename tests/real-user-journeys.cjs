@@ -221,6 +221,8 @@ async function main(){
      const item=(await record(page,'scheduler')).items.find(x=>x.title==='Wedding anniversary '+device);
      assert.ok(item&&item.repeat==='egyYearly'&&item.occasionType==='anniversary',
       'Egyptian anniversary must use Egyptian year recurrence');
+     assert.equal(await page.locator('body').getAttribute('data-view'),'month','Save returns to its launching Month');
+     await auditTools.chooseView(page,'day');
      await page.locator('.all-day [data-edit="'+item.id+'"]').click();
      const editor=page.locator('#event-editor.occasion-editor');
      await editor.locator('[name=title]').fill('Anniversary updated '+device);
@@ -229,7 +231,7 @@ async function main(){
       'Anniversary updated '+device);
     });
     await step(device,'Today returns to the current timeframe',async()=>{
-     await auditTools.upLevel(page);
+     await auditTools.chooseView(page,'month');
      assert.equal(await page.locator('body').getAttribute('data-view'),'month');
      await page.locator('[data-primary-view=today]').click();
      assert.equal(await page.locator('body').getAttribute('data-view'),'month');

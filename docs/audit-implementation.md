@@ -20,7 +20,7 @@ listed behavior, not a claim that every manual acceptance statement has passed.
 | R05 | Direct VEVENT properties and each VALARM parsed separately; unsupported alarm combinations are explicit | audit-data; ICS suites |
 | R06 | Serial preference writes; independent external leaves merge; conflicting leaves require a choice; failed writes retain pending values | audit-data; phase-one-data-safety |
 | R07 | Cancel, dirty backdrop protection, Keep editing/Discard, per-type drafts, selection and viewport preservation | audit-experience; calendar-integrity |
-| R08 | Visible alarm offsets; new alarms Off; 00:00 all-day anchor; foreground due engine, persistent delivery ledger, in-app fallback | audit-data; foreground-alerts.mjs |
+| R08 | Visible alarm offsets; new alarms Off; 00:00 all-day anchor; foreground due engine, persistent delivery ledger, in-app fallback | audit-data; foreground-alerts-browser; foreground-alerts.mjs |
 | R09 | Explicit Day/Month/Year menu, current choice and keyboard behavior; Today preserves view | audit-experience; mobile-ux |
 | R10 | Full native Day date and year remain available; Today distinct from selected date; save retains launching surface | audit-experience; midnight-rollover |
 | R11 | 13px secondary dates; wide Month previews; compact seven/ten-day layouts preserve date identity | audit-experience; mobile-ux |
@@ -64,8 +64,8 @@ listed behavior, not a claim that every manual acceptance statement has passed.
 ## Validation and limits
 
 `node --test tests/*.test.mjs` passes **47 tests**. The locked independent
-keyboard modules verify successfully. Final browser/build results are recorded
-below before review. Desktop automation does not certify physical iOS behavior,
+keyboard modules verify successfully. The release build, icon/offline-source checks and all 14 browser scripts have
+passed locally across the full run and focused reruns. Desktop automation does not certify physical iOS behavior,
 linguistic accuracy or a real assistive-technology/200% zoom review.
 
 The intermittent original single-tab settings warning is not declared to have a
@@ -93,3 +93,22 @@ python tools/check_release_gates.py
 
 Time-picker keyboard controls: Left/Right selects hour/minute; Up/Down steps the
 selected part; Enter applies; Escape cancels the picker before closing an editor.
+
+## Recorded verification
+
+| Check | Result |
+| --- | --- |
+| Standalone calendar/storage/ICS/keyboard tests | 47 passed |
+| New comprehensive UI audit | Chromium and WebKit passed; six widths × three language modes |
+| Foreground alert integration | Both engines passed: one missed summary, persisted deduplication, exclusions/completion and in-app fallback |
+| Phone/tablet navigation | Five viewport layouts passed |
+| Real user journeys | 51 scenarios passed across three viewport layouts; no uncaught errors or horizontal overflow |
+| WebKit save/reload | Four viewports × three languages passed |
+| WebKit touch move/resize/delete | Two phone widths × three languages passed |
+| Offline startup, redirected-shell fallback, stale tabs, restore rollback, midnight and ICS round-trip | Passed in their required engines |
+| Build, source syntax, icon/CSP/offline-source checks and locked keyboard verification | Passed |
+| Physical iOS, reviewed native copy, real assistive technology/zoom/contrast | Open; publication remains gated |
+
+The offline checks distinguish Chromium's disconnected navigation from WebKit's
+cached redirected-shell/origin-server-503 fallback test. They are not a substitute
+for an installed iPhone/iPad PWA in airplane mode.

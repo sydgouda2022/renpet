@@ -574,11 +574,17 @@ function headerLabels(){
  return {heading:v==='year'?numHtml(e.year):v==='day'?numHtml(e.day)+' '+safe(monthName(e.month)):safe(monthName(e.month)),
   season:safe(e.month===13?LOCALES[lang()].epagomenal:seasonName(seasonForMonth(e.month),lang()))};
 }
+function periodText(view,day){
+ const e=egy(day);return view==='day'?N(e.day)+' '+monthName(e.month)+' '+N(e.year):view==='month'?monthName(e.month)+' '+N(e.year):N(e.year);
+}
+function periodMarkup(view,day){
+ const e=egy(day);return (view==='day'?numHtml(e.day)+' ':'')+(view!=='year'?safe(monthName(e.month))+' ':'')+numHtml(e.year);
+}
 function toolbar(){
  const e=egy(state.focus);
- const period=state.view==='day'?N(e.day)+' '+monthName(e.month)+' '+N(e.year):state.view==='month'?monthName(e.month)+' '+N(e.year):N(e.year);
+ const period=periodText(state.view,state.focus);
  const viewLabel={day:T().day,month:T().month,year:U('year')}[state.view]||T().month;
- const timeframe='<button type="button" data-view-menu aria-haspopup="menu" aria-expanded="'+Boolean(state.viewMenu)+'"><span class="period-value">'+safe(period)+'</span><small>'+safe(viewLabel)+' ⌄</small></button>'+
+ const timeframe='<button type="button" data-view-menu aria-label="'+safe(T().view+' · '+period)+'" aria-haspopup="menu" aria-expanded="'+Boolean(state.viewMenu)+'"><span class="period-value">'+periodMarkup(state.view,state.focus)+'</span><small>'+safe(viewLabel)+' ⌄</small></button>'+
   (state.viewMenu?'<div class="view-menu" role="menu" aria-label="'+safe(T().view)+'">'+['day','month','year'].map(view=>'<button type="button" role="menuitemradio" aria-checked="'+(state.view===view)+'" data-choose-view="'+view+'">'+safe({day:T().day,month:T().month,year:U('year')}[view])+'</button>').join('')+'</div>':'');
  return '<header class="toolbar ux-toolbar"><div class="ux-toolbar-top"><div class="ux-toolbar-actions">'+
   '<button data-search aria-label="'+safe(spoken('search'))+'" aria-expanded="'+state.search+'">'+icon('search')+'</button>'+
@@ -817,7 +823,7 @@ function updateStreamPosition(main){
  const year=root.querySelector('.ux-year-value');
  if(year&&view==='month')year.innerHTML=numHtml(egy(state.focus).year);
  const period=root.querySelector('.period-value'),e=egy(state.focus);
- if(period)period.textContent=view==='day'?N(e.day)+' '+monthName(e.month)+' '+N(e.year):view==='month'?monthName(e.month)+' '+N(e.year):N(e.year);
+ if(period){const markup=periodMarkup(view,state.focus);if(period.innerHTML!==markup)period.innerHTML=markup;period.closest('button')?.setAttribute('aria-label',T().view+' · '+periodText(view,state.focus));}
  syncCalendarTabStops();
  document.body.dataset.season=seasonForMonth(egy(state.focus).month).id;
 }
@@ -1231,7 +1237,7 @@ root.addEventListener('click',async ev=>{
   if(['settings','calendars'].includes(b.dataset.openPanel)){state.panel=b.dataset.openPanel;render();}
   return;
  }
- if(b.hasAttribute('data-backup')){state.panel=null;render();openBackup({onClose:()=>{state.panel='settings';render();}});return;}
+ if(b.hasAttribute('data-backup')){try{await savePrefs();}catch{feedback(U('saveError'),{error:true});return;}state.panel=null;render();openBackup({onClose:()=>{state.panel='settings';render();}});return;}
  if(b.hasAttribute('data-retry-festivals')){
   try{festivalCatalog=await loadFestivalCatalog();festivalLoadError=null;}
   catch(error){festivalLoadError=String(error?.message||error);console.warn('Renpet public occasions unavailable:',error);}
@@ -1572,13 +1578,17 @@ async function checkOfflineStatus(retry=false){
    channel.port1.onmessage=event=>{clearTimeout(timeout);resolve(event.data?.ready===true);channel.port1.close();};
    worker.postMessage({type:'RENPET_OFFLINE_STATUS'},[channel.port2]);
   });
-  offlineState=ready?'offlinePartial':'offlineError';
+  offlineState=ready?'offlineReady':'offlineError';
  }catch{offlineState='offlineError';}
  const status=root.querySelector('.offline-status');if(status)status.textContent=U(offlineState);
 }
-document.addEventListener('renpet:data-committed',async()=>{
- schedule=await readRecord('scheduler')||emptyState();scheduleRevision=recordRevision('scheduler');
- const next=await readRecord('preferences');preferencesRevision=recordRevision('preferences');if(next)prefs={...prefs,...next};preferenceWriter=null;
+document.addEventListener('renpet:data-committed',event=>{
+ const committed=event.detail;if(!validateSchedulerData(committed?.scheduler))return;
+ // Storage has committed atomically; update the view synchronously before Data
+ // renders Result, so the displayed language and the next editor use that revision.
+ schedule=structuredClone(committed.scheduler);scheduleRevision=recordRevision('scheduler');
+ if(committed.preferences)prefs={...prefs,...structuredClone(committed.preferences)};
+ preferencesRevision=recordRevision('preferences');preferenceWriter=null;
  state.saveNotice=false;render();syncKeyboard();
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void processForegroundAlerts();});

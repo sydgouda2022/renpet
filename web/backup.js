@@ -59,7 +59,7 @@ function previewMarkup(){
  return '<p lang="ar">'+safe(U('replaceWarning'))+'</p><p>'+safe(flow.fileDate||'')+'</p><dl class="import-counts"><div><dt>'+safe(T().event)+'</dt><dd>'+old.items.length+' → '+parsed.scheduler.items.length+'</dd></div><div><dt>'+safe(T().calendars)+'</dt><dd>'+old.calendars.length+' → '+parsed.scheduler.calendars.length+'</dd></div></dl><button type="button" class="primary" data-flow-apply>'+safe(U('apply'))+'</button>';
 }
 function render(){
- if(!overlay)return;
+ if(!overlay)return;overlay.dir=document.documentElement.dir;
  const step=flow.step||'choose';
  overlay.innerHTML='<section class="renpet-backup-panel" role="dialog" aria-modal="true" aria-labelledby="renpet-backup-heading" aria-busy="'+busy+'"><header class="renpet-backup-head">'+
   (step!=='choose'?'<button type="button" data-flow-back>'+safe(T().previous)+'</button>':'<button type="button" data-data-back>'+safe(U('backSettings'))+'</button>')+
@@ -102,7 +102,7 @@ async function apply(){
   // Preview revisions are captured before review. Never reread them just before
   // writing: doing so would allow another tab's edits to be overwritten.
   await writeRecords({...next,restoreSnapshot:{...before,savedAt:new Date().toISOString()}},{expectedRevisions:flow.base.revisions});
-  document.dispatchEvent(new CustomEvent('renpet:data-committed'));
+  document.dispatchEvent(new CustomEvent('renpet:data-committed',{detail:{...next,preferences:next.preferences??before.preferences}}));
   flow={step:'result',message:U(flow.mode==='ics'?'imported':'restored'),filename:flow.filename,hasSnapshot:true,canUndo:true};
  }catch(error){console.error('Renpet data apply failed',error);flow.error=U(error instanceof StorageConflictError?'conflict':'saveError');}
  finally{busy=false;render();}

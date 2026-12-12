@@ -106,6 +106,7 @@ async function verify(engine){
     assert.ok(await page.locator('.greg-day').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=13));
     await chooseView(page,'year');const geometry=await page.locator('.year-overview').nth(1).evaluate(el=>({cols:Number(getComputedStyle(el).getPropertyValue('--year-columns')),font:parseFloat(getComputedStyle(el.querySelector('.year-mini-day')).fontSize),height:el.scrollHeight}));
     assert.equal(geometry.cols,width>=700?4:2);assert.ok(geometry.font>=12);assert.ok(geometry.height>0);
+    await chooseView(page,'day');assert.ok(await page.locator('.time-panel[data-stream-kind=day]').nth(2).locator('.day-heading-native').isVisible(),'Full native Day date remains visible on phones too');
    }
   }
   passed.push('six viewport widths, three languages, readable date and Year geometry');

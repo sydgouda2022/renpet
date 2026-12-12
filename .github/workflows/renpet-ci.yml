@@ -71,6 +71,7 @@ jobs:
           NODE_PATH: /tmp/renpet-pw/node_modules
         run: |
           node tests/audit-experience.cjs
+          node tests/foreground-alerts-browser.cjs
           node tests/mobile-ux.cjs
           node tests/calendar-integrity.cjs
           node tests/season-theme.cjs
