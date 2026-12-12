@@ -12,9 +12,21 @@ async function put(page,key,value){
 async function language(page,id){
  await page.locator('header [data-open-panel=settings]').click();
  await page.locator('[name=language]').selectOption(id);
- await page.locator('.ux-panel-backdrop').click({position:{x:9,y:9}});
+ await page.locator('button[data-dismiss-panel]').click();
 }
-async function saveEvent(page,title){
+async function chooseView(page,view){
+ if(await page.locator('body').getAttribute('data-view')===view)return;
+ await page.locator('[data-view-menu]').click();await page.locator('[data-choose-view="'+view+'"]').click();
+}
+async function upLevel(page){return chooseView(page,await page.locator('body').getAttribute('data-view')==='day'?'month':'year');}
+async function cancelEditor(page){
+ await page.locator('[data-cancel-editor]').click();
+ if(await page.locator('[data-discard-draft]').count())await page.locator('[data-discard-draft]').click();
+ await page.locator('#event-editor').waitFor({state:'detached'});
+}
+const testEngines=(...engines)=>engines.filter(engine=>!process.env.RENPET_TEST_ENGINE||engine.name()===process.env.RENPET_TEST_ENGINE);
+async function saveEvent(page,title,{viewAfterSave='day'}={}){
+ const originView=await page.locator('body').getAttribute('data-view');
  await page.locator('header [data-new]').click();
  const form=page.locator('#event-editor');
  await form.locator('[name=title]').fill(title);
@@ -39,6 +51,8 @@ async function saveEvent(page,title){
  const state=await record(page,'scheduler');
  const item=state.items.find(i=>i.title===title);
  if(!item)throw Error('Saved appointment missing from IndexedDB: '+title);
+ if(await page.locator('body').getAttribute('data-view')!==originView)throw Error('Save changed the launching view');
+ if(viewAfterSave)await chooseView(page,viewAfterSave);
  return item;
 }
-module.exports={ROOT,boot,record,put,language,saveEvent};
+module.exports={ROOT,boot,record,put,language,saveEvent,chooseView,cancelEditor,testEngines,upLevel};

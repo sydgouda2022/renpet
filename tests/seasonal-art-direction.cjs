@@ -1,3 +1,4 @@
+const auditTools=require('./browser-tools.cjs');
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -23,7 +24,7 @@ async function run(engine,engineName){
     const observed=new Set();
     for(const [month,season] of [[1,'akhet'],[5,'peret'],[9,'shemu']]){
      await page.locator('[data-primary-view=today]').click();
-     await page.locator('header [data-up-level]').click();
+     await auditTools.upLevel(page);
      const currentYear=page.locator('.time-panel[data-stream-kind=year]').nth(1);
      const section=currentYear.locator('.year-season[data-season="'+season+'"]');
      const group=await section.evaluate(el=>({
@@ -48,7 +49,7 @@ async function run(engine,engineName){
       return {
        image:before.backgroundImage,size:before.backgroundSize,
        mask:before.maskImage||before.webkitMaskImage,
-       surface:surface.backgroundImage,
+       surface:surface.backgroundColor,
        rect:el.getBoundingClientRect().toJSON(),
        scrollWidth:document.documentElement.scrollWidth,
        clientWidth:document.documentElement.clientWidth
@@ -57,7 +58,7 @@ async function run(engine,engineName){
      assert.ok(art.image.includes(season+'.webp'),season+' background is visible in month');
      assert.ok(['100%','100% auto'].includes(art.size.trim()),name+' scenery avoids horizontal center-cropping: '+art.size);
      assert.ok(art.mask.includes('gradient'),'blend artwork edges between continuous calendar months');
-     assert.ok(art.surface.includes('gradient'),'dates retain a high-contrast parchment layer');
+     assert.ok(art.surface.includes('0.9'),'dates retain a high-contrast parchment layer');
      assert.ok(art.scrollWidth<=art.clientWidth+2,'seasonal art does not create horizontal overflow');
      assert.equal(await page.locator('body').getAttribute('data-season'),season);
      observed.add(season);

@@ -15,9 +15,9 @@ assert "return navigationHtml(response)" in s, "Online navigations must not leak
 assert "headers.delete('Content-Encoding')" in s and "headers.delete('Content-Length')" in s, "Normalized HTML must not retain stale wire encoding"
 assert "await cache.addAll(ASSETS.filter(asset => asset !== SHELL))" in s, "Offline boot graph needs an atomic install"
 assert "await cache.put(SHELL, navigationHtml(shell))" in s, "Cached HTML must be a clean non-redirected Response"
-for asset in ["calendar-presentation.mjs", "season-theme.css", "assets/seasons/akhet.webp", "assets/seasons/peret.webp", "assets/seasons/shemu.webp"]:
+for asset in ["calendar-presentation.mjs", "ui.css", "assets/seasons/akhet.webp", "assets/seasons/peret.webp", "assets/seasons/shemu.webp"]:
     assert '"./' + asset + '"' in s, "Seasonal asset must be installed atomically: " + asset
-assert f"season-theme.css?v={version}-" in html, "Seasonal CSS must use its current content hash"
+assert f"ui.css?v={version}-" in html, "Seasonal CSS must use its current content hash"
 assert "url.pathname.endsWith('/festival-sources.json')" not in s, 'Static catalogs should be part of the immutable release cache'
 assert "serviceWorker.addEventListener('controllerchange'" in html, "Existing installed PWAs must reload after an update"
 assert "registration.update()" in html, "Installed PWAs must proactively check for updates"

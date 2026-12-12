@@ -94,23 +94,18 @@ async function verify(engine,name){
     });
     await page.locator('[data-open-panel=settings]').click();
     await page.locator('[data-backup]').click();
-    const pick=page.waitForEvent('filechooser');
     await page.locator('[data-backup="import"]').click();
-    const restoreNavigation=page.waitForNavigation({waitUntil:'domcontentloaded'});
-    await (await pick).setFiles({name:'test-backup.json',mimeType:'application/json',buffer:Buffer.from(backup)});
-    await restoreNavigation;
-    await page.locator('.time-rail').waitFor({timeout:20000});
+    await page.locator('[data-flow-file]').setInputFiles({name:'test-backup.json',mimeType:'application/json',buffer:Buffer.from(backup)});
+    await page.locator('[data-flow-apply]').waitFor();
+    assert.ok((await record(page,'scheduler')).items.some(e=>e.title==='Existing before restore'),'Preview must not change storage');
+    await page.locator('[data-flow-apply]').click();await page.locator('.data-result').waitFor();
     assert.ok((await record(page,'scheduler')).items.some(e=>e.title==='From restored file'));
     const snap=await record(page,'restoreSnapshot');
     assert.ok(snap.scheduler.items.some(e=>e.title==='Existing before restore'));
     assert.ok(!(await record(page,'scheduler')).items.some(e=>e.title==='Existing before restore'));
-    await page.locator('[data-open-panel=settings]').click();
-    await page.locator('[data-backup]').click();
     await page.locator('[data-backup="undo"]').waitFor();
-    const undoNavigation=page.waitForNavigation({waitUntil:'domcontentloaded'});
     await page.locator('[data-backup="undo"]').click();
-    await undoNavigation;
-    await page.locator('.time-rail').waitFor();
+    await page.locator('[data-flow-apply]').click();await page.locator('.data-result').waitFor();
     assert.ok((await record(page,'scheduler')).items.some(e=>e.title==='Existing before restore'));
     assert.ok(!(await record(page,'scheduler')).items.some(e=>e.title==='From restored file'));
     assert.equal(current.items.length,1);
@@ -120,6 +115,6 @@ async function verify(engine,name){
  }finally{await browser.close();}
  console.log('RENPET_DATA_SAFETY',JSON.stringify({engine:name,passed}));
 }
-(async()=>{await verify(chromium,'chromium');await verify(webkit,'webkit');})().catch(err=>{
+(async()=>{await verify(chromium,'chromium');if(!process.env.RENPET_TEST_ENGINE||process.env.RENPET_TEST_ENGINE==='webkit')await verify(webkit,'webkit');})().catch(err=>{
  console.error(err);process.exitCode=1;
 });

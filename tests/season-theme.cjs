@@ -1,3 +1,4 @@
+const auditTools=require('./browser-tools.cjs');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -31,11 +32,11 @@ async function main(){
      image:getComputedStyle(el,'::before').backgroundImage,
      pointer:getComputedStyle(el,'::before').pointerEvents,
      shade:getComputedStyle(el,'::after').opacity,
-     surface:getComputedStyle(el.querySelector('.month-section')).backgroundImage
+     surface:getComputedStyle(el.querySelector('.month-section')).backgroundColor
     }));
     assert.ok(art.image.includes('akhet.webp'),'Month renders Akhet landscape: '+art.image);
     assert.equal(art.pointer,'none','Artwork cannot intercept calendar taps');
-    assert.ok(art.surface.includes('gradient'),'Month has a translucent writing surface');
+    assert.ok(art.surface.includes('0.9'),'Month has a translucent writing surface');
     assert.ok(Number(art.shade)>0,'Visible month artwork receives night shading');
     const lighting=await page.evaluate(()=>getComputedStyle(document.body).getPropertyValue('--night-opacity').trim());
     // Setting the local time must visibly affect the *painted* landscape.
@@ -58,7 +59,7 @@ async function main(){
     assert.notEqual(night.saturation,noon.saturation,'Color warmth follows local hour');
     assert.ok(Number(lighting)>0&&Number(lighting)<1,'Day-night lighting is a continuous opacity');
     // Each four-month season gets its own landscape, not one repeated year skin.
-    await page.locator('header [data-up-level]').click();
+    await auditTools.upLevel(page);
     const yearPanel=page.locator('.time-panel[data-stream-kind="year"]').nth(1);
     assert.equal(await yearPanel.locator('.year-season').count(),3);
     for(const season of ['akhet','peret','shemu']){
@@ -91,6 +92,7 @@ async function main(){
       mainWidth:main.width,mainHeight:main.height,
       overviewWidth:overview.width,overviewHeight:overview.height,
       seasonHeights:seasons.map(r=>r.height),
+      seasonRects:seasons.map(r=>({top:r.top,bottom:r.bottom})),
       firstMonthHeight:month.height,
       lastSeasonBottom:seasons.at(-1).bottom,
       overviewBottom:overview.bottom,
@@ -100,8 +102,8 @@ async function main(){
     });
     assert.ok(geometry.overviewWidth/geometry.mainWidth>.90,
      name+' Year should use available width: '+JSON.stringify(geometry));
-    assert.ok(Math.max(...geometry.seasonHeights)-Math.min(...geometry.seasonHeights)<3,
-     name+' all three seasons should share space: '+JSON.stringify(geometry));
+    assert.ok(geometry.seasonRects.every((rect,index)=>!index||rect.top>=geometry.seasonRects[index-1].bottom-1),
+     name+' readable season groups must not overlap: '+JSON.stringify(geometry));
     assert.ok(geometry.firstMonthHeight>(width<700?48:85),
      name+' miniature months are still too compressed: '+JSON.stringify(geometry));
     assert.ok(geometry.overviewHeight/geometry.mainHeight>.86,
@@ -112,7 +114,7 @@ async function main(){
     await yearPanel.locator('[data-open-month="1"]').click();
     for(const [month,season] of [[5,'peret'],[9,'shemu'],[1,'akhet']]){
      await page.locator('[data-primary-view=today]').click();
-     await page.locator('[data-up-level]').click();
+     await auditTools.upLevel(page);
      const year=page.locator('.time-panel[data-stream-kind=year]').nth(1);
      await year.locator('[data-open-month="'+month+'"]').click();
      assert.equal(await page.locator('body').getAttribute('data-season'),season);
@@ -126,9 +128,9 @@ async function main(){
     assert.equal(await page.locator('body').getAttribute('data-view'),'day');
     // Top right displays the actual month name in the active language.
     const names=await page.evaluate(async()=>(await(await fetch('./data.json')).json()).months.ar);
-    const dayMonth=page.locator('header [data-up-level] .ux-month-value');
-    assert.equal((await dayMonth.textContent()).trim(),names[0]);
-    assert.equal((await page.locator('header [data-up-level]').getAttribute('aria-label')).trim(),names[0]);
+    const dayMonth=page.locator('header .period-value');
+    assert.ok((await dayMonth.textContent()).includes(names[0]));
+    assert.equal(await page.locator('[data-view-menu]').getAttribute('aria-haspopup'),'menu');
     assert.equal(await page.locator('.month-section').count(),0,'iPad Day is independent, without Month panel');
     const dayScene=page.locator('.time-panel[data-stream-kind="day"]').nth(2);
     const dayArt=await dayScene.evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
@@ -148,7 +150,7 @@ async function main(){
      assert.equal(await input.isChecked(),!enabled,'Current lighting setting should match previous choice');
      await input.setChecked(enabled);
      assert.equal(await page.locator('.ux-panel [name="dynamicLighting"]').isChecked(),enabled);
-     await page.locator('.ux-panel-backdrop').click({position:{x:5,y:5}});
+     await page.locator('button[data-dismiss-panel]').click();
     }
     async function neutralLighting(){
      const values=await page.evaluate(()=>({
@@ -171,12 +173,12 @@ async function main(){
     assert.ok(staticDayArt.image.includes('akhet.webp'),'Day keeps its season background with lighting off');
     assert.equal(Number(staticDayArt.night),0,'Day overlay is invisible when lighting is off');
     // The same global preference applies to Month and all three Year skins.
-    await page.locator('header [data-up-level]').click();
+    await auditTools.upLevel(page);
     await neutralLighting();
     const staticMonth=page.locator('.time-panel[data-stream-kind="month"]').nth(2);
     assert.ok((await staticMonth.evaluate(el=>getComputedStyle(el,'::before').backgroundImage)).includes('akhet.webp'));
     assert.equal(Number(await staticMonth.evaluate(el=>getComputedStyle(el,'::after').opacity)),0);
-    await page.locator('header [data-up-level]').click();
+    await auditTools.upLevel(page);
     await neutralLighting();
     const staticYear=page.locator('.time-panel[data-stream-kind="year"]').nth(1);
     for(const season of ['akhet','peret','shemu']){
@@ -193,7 +195,7 @@ async function main(){
      'Off setting survives a reload');
     await page.locator('.ux-panel [name="dynamicLighting"]').check();
     assert.equal(await page.locator('.ux-panel [name="dynamicLighting"]').isChecked(),true);
-    await page.locator('.ux-panel-backdrop').click({position:{x:5,y:5}});
+    await page.locator('button[data-dismiss-panel]').click();
     const restored=await page.evaluate(()=>({
      night:Number(document.body.style.getPropertyValue('--night-opacity')),
      brightness:Number(document.body.style.getPropertyValue('--scene-brightness'))

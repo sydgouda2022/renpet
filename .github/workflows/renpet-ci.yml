@@ -49,6 +49,7 @@ jobs:
           python tools/sync_keyboards.py --verify
           python tests/test_app_icons.py
           python tests/test_service_worker_source.py
+          python tools/check_release_gates.py
           test -s web/coptic-lexicon/manifest.json
           test -s web/lexicon/manifest.json
           test ! -e web/assets/dictionaries/coptic.json
@@ -69,6 +70,8 @@ jobs:
         env:
           NODE_PATH: /tmp/renpet-pw/node_modules
         run: |
+          node tests/audit-experience.cjs
+          node tests/foreground-alerts-browser.cjs
           node tests/mobile-ux.cjs
           node tests/calendar-integrity.cjs
           node tests/season-theme.cjs
@@ -81,6 +84,9 @@ jobs:
           node tests/phase-one-data-safety.cjs
           node tests/midnight-rollover.cjs
           node tests/ics-roundtrip-browser.cjs
+      - name: Verify release evidence or explicit owner publication authorization
+        if: github.event_name != 'pull_request' && (vars.CUTOVER_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.deploy_now) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-cloudflare]')))
+        run: python tools/check_release_gates.py --for-deployment
       - name: Install Cloudflare Wrangler ONLY after explicit cutover
         if: github.event_name != 'pull_request' && (vars.CUTOVER_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.deploy_now) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-cloudflare]')))
         run: npm install --global wrangler@4

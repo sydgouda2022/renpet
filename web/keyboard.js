@@ -1,3 +1,6 @@
+import {copy} from './ux-copy.mjs';
+import {WORDS} from './ui-words.js';
+import {nativeNumber} from './calendar.js';
 import {COPTIC_LETTERS,COP_NUMBERS,EGY_NUMBERS,wordRange,suggestions,deleteGrapheme} from './keyboard-core.js';
 import {ensureLexicon} from './lexicon-install.mjs';
 import {ensureCopticLexicon} from './coptic-install.mjs';
@@ -82,7 +85,7 @@ function pageButtons(lang){
 }
 function numberButtons(lang){
  const values=lang==='cop'?COP_NUMBERS:EGY_NUMBERS;
- return '<div class="kb-numbers" aria-label="𓎆 · ⲓ">'+values.map(n=>'<button type="button" class="kb-num" data-kb-insert="'+escape(n.text)+'" title="'+n.value+'" aria-label="'+n.value+'">'+n.text+'</button>').join('')+'</div>';
+ return '<div class="kb-numbers" aria-label="𓎆 · ⲓ">'+values.map(n=>'<button type="button" class="kb-num" data-kb-insert="'+escape(n.text)+'" title="'+n.value+'" aria-label="'+nativeNumber(n.value,lang)+'">'+n.text+'</button>').join('')+'</div>';
 }
 function keys(lang){
  const options=lang==='cop'?COPTIC_LETTERS.map(ch=>[upper?ch.toLocaleUpperCase():ch,'']):(catalog.egy?.pages?.[tab]||[]);
@@ -97,10 +100,10 @@ function current(){
 function predictBar(lang){
  const raw=current().raw;
  const options=suggestions(raw,lang,catalog[lang],personal,4,{dialect:copticDialect,previous:contextPrevious()});
- if(!options.length)return '<div class="kb-suggestions kb-quiet" role="status"><span> '+(lang==='cop'?(catalog.cop?.lexiconError?'Coptic · connect to install':catalog.cop?.lexiconReady?'Ⲥⲁϩⲓⲇⲓⲕⲏ · Ⲃⲟϩⲁⲓⲣⲓⲕⲏ':'Coptic · loading'):catalog.egy?.lexiconError?'Late Egyptian · connect to install':catalog.egy?.lexiconReady?'Late Egyptian · corpus lexicon':'Late Egyptian · loading')+' </span></div>';
- return '<div class="kb-suggestions" role="listbox" aria-label="Prediction candidates">'+options.map((o,i)=>{
-  const dialects=o.raw?'✓':o.personal?'★':o.dialects===3?'S+B':o.dialects===1?'S':o.dialects===2?'B':o.source==='RAMSES-CORPUS'?'RTC':o.source==='LATE'?'LE':o.source==='COP'?'Coptic':'';
-  return '<button type="button" role="option" data-kb-pick="'+i+'" aria-selected="'+(i===0)+'"><span>'+escape(o.text)+'</span><small>'+dialects+'</small></button>';
+ if(!options.length){const model=catalog[lang];return '<div class="kb-suggestions kb-quiet" role="status" lang="ar"><span>'+escape(copy(lang,model?.lexiconError?'keyboardError':model?.lexiconReady?'keyboardReady':'keyboardLoading'))+'</span>'+(model?.lexiconError?'<button type="button" data-kb-retry>'+escape(copy(lang,'retry'))+'</button>':'')+'</div>';}
+ return '<div class="kb-suggestions" role="listbox" aria-label="'+escape(copy(lang,'suggestions'))+'">'+options.map((o,i)=>{
+  const source=lang==='cop'?(o.dialects===3?'Ⲥⲁϩⲓⲇⲓⲕⲏ · Ⲃⲟϩⲁⲓⲣⲓⲕⲏ':o.dialects===1?'Ⲥⲁϩⲓⲇⲓⲕⲏ':o.dialects===2?'Ⲃⲟϩⲁⲓⲣⲓⲕⲏ':''):'قاموس المصرية المتأخرة';
+  return '<button type="button" role="option" title="'+escape(source)+'" data-kb-pick="'+i+'" aria-selected="'+(i===0)+'"><span>'+escape(o.text)+'</span></button>';
  }).join('')+'</div>';
 }
 function draw(){
@@ -111,12 +114,12 @@ function draw(){
  document.body.classList.add('keyboard-open');
  const title=lang==='cop'?'Ⲥⲁϩⲓⲇⲓⲕⲏ · Ⲃⲟϩⲁⲓⲣⲓⲕⲏ':'𓄿 · 𓉐 · 𓆣';
  keyboard.setAttribute('aria-label',title);
- keyboard.innerHTML='<div class="kb-top"><span class="kb-name">'+title+'</span><button type="button" data-kb-done aria-label="Close keyboard">✓</button></div>'
-  +(lang==='cop'?'<div class="kb-dialects" role="group" aria-label="Coptic dialect">'+[['all','Ⲥ + Ⲃ'],['sahidic','Ⲥⲁϩⲓⲇⲓⲕⲏ'],['bohairic','Ⲃⲟϩⲁⲓⲣⲓⲕⲏ']].map(([id,label])=>'<button type="button" data-kb-dialect="'+id+'" aria-pressed="'+(copticDialect===id)+'" class="'+(copticDialect===id?'selected':'')+'">'+label+'</button>').join('')+'</div>':'')
+ keyboard.innerHTML='<div class="kb-top"><span class="kb-name">'+title+'</span><button type="button" data-kb-done aria-label="'+escape(copy(lang,'close'))+'">'+escape(WORDS[lang].cancel)+'</button></div>'
+  +(lang==='cop'?'<div class="kb-dialects" role="group" aria-label="'+escape(copy(lang,'dialect'))+'">'+[['all','Ⲥ + Ⲃ'],['sahidic','Ⲥⲁϩⲓⲇⲓⲕⲏ'],['bohairic','Ⲃⲟϩⲁⲓⲣⲓⲕⲏ']].map(([id,label])=>'<button type="button" data-kb-dialect="'+id+'" aria-pressed="'+(copticDialect===id)+'" class="'+(copticDialect===id?'selected':'')+'">'+label+'</button>').join('')+'</div>':'')
   +predictBar(lang)+pageButtons(lang)+numberButtons(lang)+keys(lang)
   +'<div class="kb-controls">'+(lang==='cop'?'<button type="button" data-kb-shift aria-pressed="'+upper+'">⇧</button>':'')
   +'<button type="button" data-kb-insert="،">،</button><button type="button" class="kb-space" data-kb-space aria-label="␣">␣</button>'
-  +'<button type="button" data-kb-back aria-label="Backspace">⌫</button></div>';
+  +'<button type="button" data-kb-back aria-label="'+escape(copy(lang,'backspace'))+'">⌫</button></div>';
  // Leave form controls above the dock rather than obscuring them.
  requestAnimationFrame(()=>{if(active?.isConnected)active.scrollIntoView({block:'nearest',behavior:'instant'});});
 }
@@ -149,6 +152,7 @@ function edit(text,range=null){
 function click(ev){
  const btn=ev.target.closest('button');if(!btn||!keyboard.contains(btn))return;
  const lang=keyboardLanguage();if(!lang)return;
+ if(btn.hasAttribute('data-kb-retry')){void load(lang);return;}
  if(btn.hasAttribute('data-kb-done')){active?.blur();hide();return;}
  if(btn.hasAttribute('data-kb-tab')){tab=btn.dataset.kbTab;draw();return;}
  if(btn.hasAttribute('data-kb-dialect')){
@@ -218,7 +222,7 @@ export function initKeyboard(getLanguage){
   if(!keyboard.hidden&&!keyboardTap&&e.target!==active&&!eligible(e.target))hide();
  });
  document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!keyboard.hidden)hide();
+  if(e.key==='Escape'&&!keyboard.hidden){e.preventDefault();hide();}
  });
 }
 // Leave space for the appointment time sheet rather than covering it.

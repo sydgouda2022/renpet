@@ -1,3 +1,4 @@
+const auditTools=require('./browser-tools.cjs');
 // Calendar, storage and recurrence invariants under the unified Day/Month/Year UI.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -21,28 +22,24 @@ async function main(){
   await page.locator('.save-confirmation').waitFor();
   const saved=(await record(page,'scheduler')).items.find(i=>i.title==='Three-day preservation test');
   assert.ok(saved);assert.equal(saved.endDay-saved.startDay,2);
-  assert.equal(await page.locator('body').getAttribute('data-view'),'day');
+  assert.equal(await page.locator('body').getAttribute('data-view'),'month');
+  await auditTools.chooseView(page,'day');
   const savedBlock=page.locator('.time-panel[data-focus-day="'+saved.startDay+'"] .timeline-event[data-edit="'+saved.id+'"]');
   await savedBlock.waitFor();
   await savedBlock.click();
   assert.equal(await page.locator('#event-editor [name=egyDay]').inputValue(),'26');
   assert.notEqual(await page.locator('#event-editor .end-date-details').getAttribute('open'),null);
-  await page.locator('.sheet-overlay').click({position:{x:5,y:5}});
+  await auditTools.cancelEditor(page);
   await page.reload();await page.locator('.time-rail').waitFor();
   assert.equal((await record(page,'scheduler')).items.find(i=>i.id===saved.id)?.endDay,saved.endDay);
 
-  // The only way to commit a draft is Save, regardless of platform.
+  // Dirty backdrop and Escape retain a draft until explicit discard.
   await page.locator('header [data-new]').click();
-  form=page.locator('#event-editor');
-  assert.equal(await form.locator('[data-close]').count(),0);
-  await form.locator('[name=title]').fill('Not saved on outside tap');
-  await form.locator('.sheet-overlay').count().catch(()=>{});
-  await page.locator('.sheet-overlay').click({position:{x:5,y:5}});
-  assert.equal(await page.locator('#event-editor').count(),0);
+  form=page.locator('#event-editor');await form.locator('[name=title]').fill('Not saved on outside tap');
+  await page.locator('.sheet-overlay').click({position:{x:2,y:2}});
+  assert.equal(await page.locator('#event-editor').count(),1);
   assert.ok(!(await record(page,'scheduler')).items.some(i=>i.title==='Not saved on outside tap'));
-  await page.locator('header [data-new]').click();
-  await page.locator('#event-editor [name=title]').fill('Escape must not save');
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');await page.locator('[data-discard-draft]').click();
   assert.equal(await page.locator('#event-editor').count(),0);
 
   // An Egyptian 10-day cycle is one local series.

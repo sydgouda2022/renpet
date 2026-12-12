@@ -21,7 +21,7 @@ function parseClock(value){
  return m?{hour:Number(m[1]),minute:Number(m[2])}:{hour:9,minute:0};
 }
 const makeChoices=(kind,max,selected,language)=>{
- return Array.from({length:max},(_,n)=>'<button type="button" class="time-choice'+(n===selected?' selected':'')+'" data-time-'+kind+'="'+n+'" aria-pressed="'+(n===selected)+'" aria-label="'+safe(timeText(kind==='hour'?n*60:n,language))+'">'+clockPartHtml(n,language)+'</button>').join('');
+ return Array.from({length:max},(_,n)=>'<button type="button" class="time-choice'+(n===selected?' selected':'')+'" data-time-'+kind+'="'+n+'" tabindex="'+(n===selected?'0':'-1')+'" aria-pressed="'+(n===selected)+'" aria-label="'+safe(timeText(kind==='hour'?n*60:n,language))+'">'+clockPartHtml(n,language)+'</button>').join('');
 };
 
 export function openTimeEditor(form,which,language,startLabel,endLabel){
@@ -37,12 +37,12 @@ export function openTimeEditor(form,which,language,startLabel,endLabel){
  const ui=WORDS[language];
  host.innerHTML='<div class="time-picker-top">'+
   '<strong>'+safe(name)+'</strong><span class="time-picker-preview">'+timeHtml(hour*60+minute,language)+'</span></div>'+
-  '<div class="time-picker-columns" dir="ltr"><div class="time-picker-column" data-time-hours role="group" aria-label="'+safe(ui.hours)+'">'+makeChoices('hour',which==='end'?25:24,hour,language)+'</div>'+
-  '<div class="time-picker-column" data-time-minutes role="group" aria-label="'+safe(ui.minutes)+'">'+makeChoices('minute',60,minute,language)+'</div></div>'+
-  '<div class="time-picker-foot"><button type="button" data-time-confirm aria-label="'+safe(ui.confirmTime)+'">✓</button></div>';
+  '<div class="time-picker-columns" dir="ltr"><div class="time-picker-column" data-time-hours role="group" aria-label="'+safe(ui.hours)+'">'+'<h3>'+safe(ui.hours)+'</h3>'+makeChoices('hour',which==='end'?25:24,hour,language)+'</div>'+
+  '<div class="time-picker-column" data-time-minutes role="group" aria-label="'+safe(ui.minutes)+'">'+'<h3>'+safe(ui.minutes)+'</h3>'+makeChoices('minute',60,minute,language)+'</div></div>'+
+  '<div class="time-picker-foot"><button type="button" data-time-dismiss>'+safe(ui.cancel)+'</button><button type="button" data-time-confirm aria-label="'+safe(ui.confirmTime)+'">'+safe(ui.confirmTime)+'</button></div>';
  host.hidden=false;
  requestAnimationFrame(()=>{
-  if(host.hidden)return;
+  if(host.hidden)return;host.querySelector('[data-time-hour].selected')?.focus({preventScroll:true});
   for(const kind of ['hour','minute']){
    const scroll=host.querySelector(kind==='hour'?'[data-time-hours]':'[data-time-minutes]');
    const item=scroll?.querySelector('.time-choice.selected');
@@ -63,7 +63,7 @@ export function updateTimeChoice(form,kind,n,language){
  group?.querySelectorAll('.time-choice').forEach(btn=>{
   const chosen=Number(btn.getAttribute('data-time-'+kind))===n;
   btn.classList.toggle('selected',chosen);
-  btn.setAttribute('aria-pressed',String(chosen));
+  btn.setAttribute('aria-pressed',String(chosen));btn.tabIndex=chosen?0:-1;
  });
  const hour=Number(host.dataset.hour),minute=Number(host.dataset.minute);
  const minChoices=host.querySelectorAll('[data-time-minute]');
@@ -72,7 +72,7 @@ export function updateTimeChoice(form,kind,n,language){
   const disable=hour===24&&n>0;
   btn.disabled=disable;
   btn.classList.toggle('selected',n===minute);
-  btn.setAttribute('aria-pressed',String(n===minute));
+  btn.setAttribute('aria-pressed',String(n===minute));btn.tabIndex=n===minute?0:-1;
  });
  const preview=host.querySelector('.time-picker-preview');
  if(preview)preview.innerHTML=timeHtml(hour*60+minute,language);
@@ -93,6 +93,6 @@ export function closeTimeEditor(form,confirm,language){
    button.setAttribute('aria-label',(button.dataset.timeLabel||field)+' '+timeText(total,language));
   }
  }
- host.hidden=true;
- host.innerHTML='';
+ const trigger=form.querySelector('[data-time-open="'+host.dataset.field+'"]');
+ host.hidden=true;host.innerHTML='';trigger?.focus({preventScroll:true});
 }

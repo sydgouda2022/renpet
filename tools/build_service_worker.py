@@ -26,7 +26,9 @@ files = [
 required = {"./index.html", "./app.js", "./data.json", "./ui.css",
             "./calendar.js", "./scheduler.js", "./locales.js",
             "./time-editor.js", "./clock.js", "./keyboard.js",
-            "./calendar-presentation.mjs", "./season-theme.css",
+            "./calendar-presentation.mjs", "./preference-queue.mjs",
+            "./foreground-alerts.mjs", "./ux-copy.mjs", "./dialog-focus.mjs",
+            "./ics-import.mjs", "./backup-core.mjs",
             "./assets/seasons/akhet.webp", "./assets/seasons/peret.webp",
             "./assets/seasons/shemu.webp"}
 if not required.issubset(files):
@@ -93,6 +95,14 @@ self.addEventListener('activate', event => {
   const existing = (await caches.keys()).filter(k => k.startsWith(OLD_PREFIX));
   await Promise.all(existing.filter(key => key !== CACHE).map(key => caches.delete(key)));
   await self.clients.claim();
+ })());
+});
+self.addEventListener('message', event => {
+ if (event.data?.type !== 'RENPET_OFFLINE_STATUS') return;
+ event.waitUntil((async () => {
+  const cache = await caches.open(CACHE);
+  const present = await Promise.all(ASSETS.map(asset => cache.match(asset)));
+  event.ports[0]?.postMessage({ready: present.every(Boolean), cache: CACHE});
  })());
 });
 self.addEventListener('fetch', event => {

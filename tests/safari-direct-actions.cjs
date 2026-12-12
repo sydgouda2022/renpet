@@ -1,3 +1,4 @@
+const auditTools=require('./browser-tools.cjs');
 const {webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -73,14 +74,14 @@ async function main(){
       'The move grip proposes a snapped time without storing it');
     assert.equal(await page.locator('#event-editor [name=end]').inputValue(),'11:30');
     assert.equal((await record(page,'scheduler')).items.find(i=>i.id===item.id).startMinutes,600);
-    await page.locator('.sheet-overlay').click({position:{x:5,y:5}});
+    await auditTools.cancelEditor(page);
     assert.equal((await record(page,'scheduler')).items.find(i=>i.id===item.id).startMinutes,600);
     await touchGesture('.event-resize',32);
     await page.locator('#event-editor').waitFor();
     assert.equal(await page.locator('#event-editor [name=start]').inputValue(),'10:00',
       'Resize grip cannot move the start');
     assert.equal(await page.locator('#event-editor [name=end]').inputValue(),'11:30');
-    await page.locator('.sheet-overlay').click({position:{x:5,y:5}});
+    await auditTools.cancelEditor(page);
     assert.equal((await record(page,'scheduler')).items.find(i=>i.id===item.id).endMinutes,660);
 
     const grip=block.locator('.event-resize');
@@ -93,14 +94,14 @@ async function main(){
     await grip.click();
     await page.locator('#event-editor').waitFor();
     assert.equal((await record(page,'scheduler')).items.find(i=>i.id===item.id).endMinutes,660);
-    await page.locator('.sheet-overlay').click({position:{x:5,y:5}});
+    await auditTools.cancelEditor(page);
     await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+51,{steps:8});await page.mouse.up();
     const editor=page.locator('#event-editor');
     await editor.waitFor();
     assert.equal(await editor.locator('[name=start]').inputValue(),'10:00','Resize does not shift appointment start');
     assert.ok((await editor.locator('[name=end]').inputValue())>'11:00','Proposed resized time should appear in the editor');
     assert.equal((await record(page,'scheduler')).items.find(i=>i.id===item.id).endMinutes,660,'Drag preview cannot silently save');
-    await page.locator('.sheet-overlay').click({position:{x:5,y:5}});
+    await auditTools.cancelEditor(page);
     assert.equal(await page.locator('#event-editor').count(),0);
     assert.equal((await record(page,'scheduler')).items.find(i=>i.id===item.id).endMinutes,660,'Outside dismissal discards resize');
     // Repeat and explicitly save the proposed duration to confirm it.
@@ -120,6 +121,7 @@ async function main(){
     const row=page.locator('.ux-panel .event-row-shell:has([data-edit="'+item.id+'"])');
     await row.waitFor();
     await row.locator('[data-quick-delete="'+item.id+'"]').click();
+    await page.locator('.app-feedback button').first().click();
     await page.waitForFunction(async id=>!(await(await import('./storage.js')).readRecord('scheduler'))?.items.some(x=>x.id===id),item.id);
     assert.ok(!(await record(page,'scheduler')).items.some(i=>i.id===item.id));
     // Short cards reserve the entire 46px target for tap-to-edit. A finger
@@ -187,7 +189,7 @@ async function main(){
     let unchanged=(await record(page,'scheduler')).items.find(i=>i.id===repeat.id);
     assert.equal(unchanged.endMinutes,660,'Drag preview must not modify the parent recurrence');
     assert.ok(!(unchanged.excludedDays||[]).includes(repeat.day));
-    await page.locator('.sheet-overlay').click({position:{x:5,y:5}});
+    await auditTools.cancelEditor(page);
     unchanged=(await record(page,'scheduler')).items.find(i=>i.id===repeat.id);
     assert.equal(unchanged.endMinutes,660,'Outside tap leaves the recurring series unchanged');
     assert.ok(!(unchanged.excludedDays||[]).includes(repeat.day));
