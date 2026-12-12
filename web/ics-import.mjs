@@ -53,68 +53,99 @@ const properties=lines=>{
  }
  return map;
 };
-export function parseICS(text,{minDay=-Infinity,maxDay=Infinity,knownUIDs=[],knownSeriesIds=[]}={}){
+export const TEXT_LIMITS=Object.freeze({title:200,location:300,notes:4000});
+export function shortenText(text,limit){
+ let result='';
+ // No code-point fallback: it could separate a combining mark or ZWJ emoji.
+ if(!globalThis.Intl?.Segmenter)return result;
+ for(const {segment} of new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text)){
+  if(result.length+segment.length>limit)break;
+  result+=segment;
+ }
+ return result;
+}
+function componentProperties(lines){
+ const direct=[],alarms=[];let stack=[],alarm=null,unsupported=false;
+ for(const line of lines){
+  if(line.startsWith('BEGIN:')){
+   const component=line.slice(6);
+   if(stack.length||component!=='VALARM')unsupported=true;
+   stack.push(component);if(component==='VALARM'&&stack.length===1)alarm=[];
+  }else if(line.startsWith('END:')){
+   if(stack.pop()!==line.slice(4))return null;
+   if(!stack.length&&alarm){alarms.push(properties(alarm));alarm=null;}
+  }else if(!stack.length)direct.push(line);
+  else if(stack.length===1&&alarm)alarm.push(line);
+ }
+ return stack.length?null:{direct:properties(direct),alarms,unsupported};
+}
+export function parseICS(text,{minDay=-Infinity,maxDay=Infinity,knownUIDs=[],knownSeriesIds=[],reviewDecisions={},defaultTitle='Imported event'}={}){
  if(typeof text!=='string'||text.length>5*1024*1024||!/^BEGIN:VCALENDAR\r?$/m.test(text))throw Error('Invalid or oversized ICS calendar');
  const lines=text.replace(/\r\n?/g,'\n').split('\n').reduce((a,line)=>{
   if(/^[ \t]/.test(line)&&a.length)a[a.length-1]+=line.slice(1);
   else a.push(line);
   return a;
  },[]);
- const found=[],cancellations=[],known=new Set(knownUIDs),series=new Set(knownSeriesIds.map(id=>String(id).replace(/[^a-zA-Z0-9_-]/g,'-'))),counts={imported:0,duplicate:0,unsupported:0,invalid:0};
+ const found=[],review=[],issues=[],cancellations=[],known=new Set(knownUIDs),series=new Set(knownSeriesIds.map(id=>String(id).replace(/[^a-zA-Z0-9_-]/g,'-'))),counts={imported:0,duplicate:0,unsupported:0,invalid:0,skipped:0,needsReview:0};
  let event=null,total=0;
  for(const line of lines){
   if(line==='BEGIN:VEVENT'){if(event)throw Error('Invalid nested ICS event');event=[];total++;if(total>10000)throw Error('Too many ICS records');continue;}
   if(line==='END:VEVENT'){
    if(!event){counts.invalid++;continue;}
-   const components=event;
-   const p=properties(components);event=null;
-   const prop=k=>p.get(k)?.[0],uid=unescapeICS(prop('UID')?.value||'').slice(0,240);
+   const components=componentProperties(event);event=null;
+   if(!components){counts.invalid++;issues.push({type:'invalid',reason:'invalidComponent'});continue;}
+   if(components.unsupported){counts.unsupported++;issues.push({type:'unsupported',reason:'unsupportedComponent'});continue;}
+   const p=components.direct;
+   const prop=k=>p.get(k)?.[0],uid=unescapeICS(prop('UID')?.value||'');
+   const reject=(type,reason)=>{counts[type]++;issues.push({type,reason,uid,title:unescapeICS(prop('SUMMARY')?.value||uid)});};
+   if(uid.length>240){reject('unsupported','uidTooLong');continue;}
    // An explicit full-series cancellation may omit DTSTART and DTEND.
    // Instance cancellations need RECURRENCE-ID semantics and are not guessed.
    if(prop('STATUS')?.value==='CANCELLED'){
     if(uid&&!p.has('RECURRENCE-ID'))cancellations.push(uid);
-    else counts.unsupported++;
+    else reject('unsupported','instanceCancellation');
     continue;
    }
    const start=prop('DTSTART'),end=prop('DTEND');
-   if(!start||!uid||!end){counts.invalid++;continue;}
+   if(!start||!uid||!end){reject('invalid','missingDates');continue;}
    // A recurrence expanded for Egyptian calendar export has one UID per date.
    // Recognize all occurrences of a locally owned series, not just its first.
    const suffix=/^(.+)-(\d+)@renpet\.local$/.exec(uid);
-   if(known.has(uid)||(suffix&&series.has(suffix[1]))){counts.duplicate++;continue;}
+   if(known.has(uid)||(suffix&&series.has(suffix[1]))){reject('duplicate','duplicate');continue;}
    // Only standard IANA timezone IDs can be converted; custom calendars and
    // cancellation/recurrence overrides require a richer recurrence model.
    if([start,end,...(p.get('EXDATE')||[])].some(x=>x.params.some(y=>y.startsWith('VALUE=PERIOD')))||
     p.has('RECURRENCE-ID')||p.has('RDATE')||p.get('STATUS')?.[0]?.value==='CANCELLED'){
-    counts.unsupported++;continue;
+    reject('unsupported','unsupportedFields');continue;
    }
    const allDay=start.params.includes('VALUE=DATE');
    const zone=timeZoneOf(start);
-   if(timeZoneOf(end)!==zone||(zone&&allDay)){counts.unsupported++;continue;}
-   if(!allDay&&start.value.endsWith('Z')!==end.value.endsWith('Z')){counts.unsupported++;continue;}
-   if(allDay!==end.params.includes('VALUE=DATE')){counts.unsupported++;continue;}
+   if(timeZoneOf(end)!==zone||(zone&&allDay)){reject('unsupported','timezoneMismatch');continue;}
+   if(!allDay&&start.value.endsWith('Z')!==end.value.endsWith('Z')){reject('unsupported','timezoneMismatch');continue;}
+   if(allDay!==end.params.includes('VALUE=DATE')){reject('unsupported','dateTypeMismatch');continue;}
    const a=dateValue(start.value,allDay,zone),b=dateValue(end.value,allDay,zone);
-   if(!a||!b){counts.invalid++;continue;}
+   if(!a||!b){reject('invalid','invalidDate');continue;}
    // DTEND is exclusive; next-day midnight is the previous day's ending.
    const midnightEnd=!allDay&&b.day>a.day&&b.minutes===0;
    const last=allDay||midnightEnd?b.day-1:b.day;
    if(a.day<minDay||last>maxDay||last<a.day||(!allDay&&(b.day<a.day||(b.day===a.day&&b.minutes<=a.minutes)))){
-    counts.invalid++;continue;
+    reject('invalid','dateRange');continue;
    }
    const rule=prop('RRULE')?.value;
    // Recurring instants in another time zone move relative to local wall time
    // when DST rules change. Renpet stores floating local hours, so importing
    // them as local repeated events would silently change their meaning.
-   if(rule&&!allDay&&(zone||start.value.endsWith('Z'))){counts.unsupported++;continue;}
+   if(rule&&!allDay&&(zone||start.value.endsWith('Z'))){reject('unsupported','foreignRepeat');continue;}
    const parts=Object.fromEntries((rule||'').split(';').filter(Boolean).map(s=>s.split('=')));
-   let repeat='none',customInterval=null;
+   let repeat='none',customInterval=null,repeatEnd;
    const customUnit=prop('X-RENPET-REPEAT-UNIT')?.value;
    if(rule){
     const fields=Object.keys(parts);
     const interval=parts.INTERVAL===undefined?1:Number(parts.INTERVAL);
-    if(fields.some(k=>!['FREQ','INTERVAL'].includes(k))||
+    if(fields.some(k=>!['FREQ','INTERVAL','COUNT','UNTIL'].includes(k))||
+      (parts.COUNT!==undefined&&parts.UNTIL!==undefined)||
       !/^[1-9][0-9]*$/.test(String(parts.INTERVAL??'1'))||
-      !Number.isSafeInteger(interval)||interval<1||interval>3650){counts.unsupported++;continue;}
+      !Number.isSafeInteger(interval)||interval<1||interval>3650){reject('unsupported','unsupportedRule');continue;}
     if(parts.FREQ==='YEARLY'&&interval===1){repeat='gregYearly';}
     else if(parts.FREQ==='DAILY'){
      if(interval===1)repeat='daily';
@@ -122,20 +153,34 @@ export function parseICS(text,{minDay=-Infinity,maxDay=Infinity,knownUIDs=[],kno
      else{
       const decan=customUnit==='DECAN'||(customUnit===undefined&&interval>365&&interval%10===0);
       if((customUnit!==undefined&&!['DAY','DECAN'].includes(customUnit))||
-         (decan&&interval%10!==0)||interval/(decan?10:1)>365){counts.unsupported++;continue;}
+         (decan&&interval%10!==0)||interval/(decan?10:1)>365){reject('unsupported','unsupportedRule');continue;}
       repeat='custom';
       customInterval={repeatEvery:interval/(decan?10:1),repeatUnit:decan?'decan':'day'};
      }
-    }else{counts.unsupported++;continue;}
+    }else{reject('unsupported','unsupportedRule');continue;}
+    if(parts.COUNT!==undefined){
+     const count=Number(parts.COUNT);
+     if(!/^[1-9][0-9]*$/.test(parts.COUNT)||count>999){reject('unsupported','countLimit');continue;}
+     repeatEnd={kind:'afterCount',count};
+    }else if(parts.UNTIL!==undefined){
+     const until=dateValue(parts.UNTIL,allDay,zone);
+     if(!until||(!allDay&&parts.UNTIL.endsWith('Z')!==start.value.endsWith('Z'))){reject('unsupported','invalidUntil');continue;}
+     const untilDay=until.day-(!allDay&&until.minutes<a.minutes?1:0);
+     if(untilDay<a.day){reject('invalid','invalidUntil');continue;}
+     repeatEnd={kind:'onDate',untilDay};
+    }
    }
-   if(customUnit!==undefined&&repeat!=='custom'){counts.unsupported++;continue;}
-   const alarmCount=components.filter(line=>line==='BEGIN:VALARM').length;
+   if(customUnit!==undefined&&repeat!=='custom'){reject('unsupported','unsupportedRule');continue;}
+   const alarmCount=components.alarms.length;
    let alert='none';
    if(alarmCount){
-    const trigger=prop('TRIGGER')?.value;
-    const actions=p.get('ACTION')||[];
-    if(alarmCount!==1||actions.length!==1||actions[0].value!=='DISPLAY'||!Object.hasOwn(DISPLAY_ALARMS,trigger)){
-     counts.unsupported++;continue;
+    const alarm=components.alarms[0],triggers=alarm.get('TRIGGER')||[];
+    const trigger=triggers[0]?.value;
+    const actions=alarm.get('ACTION')||[];
+    if(alarmCount!==1||actions.length!==1||triggers.length!==1||actions[0].value!=='DISPLAY'||
+      triggers[0].params.some(param=>!['RELATED=START','VALUE=DURATION'].includes(param))||alarm.has('REPEAT')||alarm.has('DURATION')||
+      !Object.hasOwn(DISPLAY_ALARMS,trigger)){
+     reject('unsupported','unsupportedAlarm');continue;
     }
     alert=DISPLAY_ALARMS[trigger];
    }
@@ -149,10 +194,10 @@ export function parseICS(text,{minDay=-Infinity,maxDay=Infinity,knownUIDs=[],kno
     }
     if(invalidExclusion)break;
    }
-   if(invalidExclusion){counts.unsupported++;continue;}
-   const title=unescapeICS(prop('SUMMARY')?.value||'Imported event').slice(0,200).trim()||'Imported event';
+   if(invalidExclusion){reject('unsupported','invalidExclusion');continue;}
+   const title=unescapeICS(prop('SUMMARY')?.value||defaultTitle).trim()||defaultTitle;
    const nativeKind=prop('X-RENPET-KIND')?.value;
-   if(nativeKind!==undefined&&nativeKind!=='REMINDER'){counts.unsupported++;continue;}
+   if(nativeKind!==undefined&&nativeKind!=='REMINDER'){reject('unsupported','nativeKind');continue;}
    const categories=(p.get('CATEGORIES')||[]).flatMap(field=>field.value.split(','))
     .map(category=>unescapeICS(category).trim().toUpperCase());
    const kind=nativeKind==='REMINDER'||categories.includes('REMINDER')?'reminder':'event';
@@ -161,20 +206,36 @@ export function parseICS(text,{minDay=-Infinity,maxDay=Infinity,knownUIDs=[],kno
    if(Boolean(occasionType)!==Boolean(occasionCalendar)||
     (occasionType&&!['birthday','anniversary','other'].includes(occasionType))||
     (occasionCalendar&&!['gregorian','egyptian'].includes(occasionCalendar))){
-    counts.unsupported++;continue;
+    reject('unsupported','nativeOccasion');continue;
    }
    if(occasionType&&(kind==='reminder'||!allDay||
     (repeat!=='none'&&(occasionCalendar==='gregorian'?repeat!=='gregYearly':repeat!=='egyYearly')))){
-    counts.unsupported++;continue;
+    reject('unsupported','nativeOccasion');continue;
    }
-   found.push({importUID:uid,title,startDay:a.day,endDay:last,startMinutes:allDay?0:a.minutes,
+   const item={importUID:uid,title,startDay:a.day,endDay:last,startMinutes:allDay?0:a.minutes,
     endMinutes:allDay?1440:midnightEnd?1440:b.minutes,allDay,kind,
     ...(occasionType?{occasionType,occasionCalendar}:{}),
-    location:unescapeICS(prop('LOCATION')?.value||'').slice(0,300),
-    notes:unescapeICS(prop('DESCRIPTION')?.value||'').slice(0,4000),repeat,...(customInterval||{}),alert,excludedDays:[...new Set(excludedDays)]});
+    location:unescapeICS(prop('LOCATION')?.value||''),
+    notes:unescapeICS(prop('DESCRIPTION')?.value||''),repeat,...(customInterval||{}),
+    ...(repeatEnd?{repeatEnd}:{}),alert,excludedDays:[...new Set(excludedDays)]};
+   known.add(uid);
+   const fields=Object.keys(TEXT_LIMITS).filter(key=>item[key].length>TEXT_LIMITS[key]);
+   if(fields.length){
+    const decision=reviewDecisions[uid];
+    if(decision?.action==='skip'){counts.skipped++;continue;}
+    if(decision?.action==='shorten'&&fields.every(key=>decision.fields?.includes(key))){
+     for(const key of fields)item[key]=shortenText(item[key],TEXT_LIMITS[key]);
+     if(!item.title){counts.skipped++;continue;}
+    }else{
+     review.push({uid,item,fields:fields.map(key=>({key,limit:TEXT_LIMITS[key],original:item[key],proposed:shortenText(item[key],TEXT_LIMITS[key])}))});
+     counts.needsReview++;continue;
+    }
+   }
+   found.push(item);
    counts.imported++;known.add(uid);continue;
   }
   if(event!==null)event.push(line);
  }
- return {items:found,cancellations,...counts,cancelled:cancellations.length,total};
+ if(event!==null){counts.invalid++;issues.push({type:'invalid',reason:'invalidComponent'});}
+ return {items:found,review,issues,cancellations,...counts,cancelled:cancellations.length,total};
 }

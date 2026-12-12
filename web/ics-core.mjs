@@ -32,10 +32,13 @@ function calendarEvents(state,occursOn,today,maxOccurrences=100000){
     let starts=[];
     // Standard iCalendar interval recurrence rules are exported directly.
     // Egyptian month/year recurrence dates are expanded separately.
-    const rule=repeat==='daily'?'FREQ=DAILY':repeat==='egy10'?'FREQ=DAILY;INTERVAL=10':
+    let rule=repeat==='daily'?'FREQ=DAILY':repeat==='egy10'?'FREQ=DAILY;INTERVAL=10':
       repeat==='gregYearly'?'FREQ=YEARLY':
       repeat==='custom'&&['day','decan'].includes(item.repeatUnit)?
        'FREQ=DAILY;INTERVAL='+(item.repeatEvery*(item.repeatUnit==='decan'?10:1)):null;
+    if(rule&&item.repeatEnd?.kind==='afterCount')rule+=';COUNT='+item.repeatEnd.count;
+    if(rule&&item.repeatEnd?.kind==='onDate')rule+=';UNTIL='+(item.allDay?
+     ymd(item.repeatEnd.untilDay):dateTime(item.repeatEnd.untilDay,item.startMinutes));
     if(repeat==='none'||rule){starts=[item.startDay];}
     else {
       // Expand the complete remaining supported Egyptian calendar range.

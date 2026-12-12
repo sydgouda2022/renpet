@@ -1,3 +1,4 @@
+const auditTools=require('./browser-tools.cjs');
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const {ROOT}=require('./browser-tools.cjs');
@@ -44,13 +45,13 @@ async function verify(engine,name){
    await page.locator('.date[data-date="'+YESTERDAY+'"]').first().click();
    assert.equal(await page.locator('body').getAttribute('data-view'),'day');
    await page.clock.fastForward(90000);
-   await page.locator('header [data-up-level]').click();
+   await auditTools.upLevel(page);
    await assertSelected(page,YESTERDAY);
    assert.equal(await page.locator('.date.is-today').first().getAttribute('data-date'),String(AFTER));
   });
   console.log('RENPET_MIDNIGHT',JSON.stringify({engine:name,checked:['today rolls forward','unfinished drafts preserved','browsing stays selected']}));
  }finally{await browser.close();}
 }
-(async()=>{await verify(chromium,'chromium');await verify(webkit,'webkit');})().catch(error=>{
+(async()=>{await verify(chromium,'chromium');if(!process.env.RENPET_TEST_ENGINE||process.env.RENPET_TEST_ENGINE==='webkit')await verify(webkit,'webkit');})().catch(error=>{
  console.error(error);process.exitCode=1;
 });

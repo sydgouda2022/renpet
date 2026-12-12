@@ -24,6 +24,7 @@ export function validateSchedulerData(state){
   if(!Number.isInteger(i.startDay)||!Number.isInteger(i.endDay)||i.endDay<i.startDay||i.endDay-i.startDay>3660)return false;
   if(!Number.isInteger(i.startMinutes)||i.startMinutes<0||i.startMinutes>=1440||!Number.isInteger(i.endMinutes)||i.endMinutes<0||i.endMinutes>1440)return false;
   if(!REPEAT_RULES.includes(i.repeat)||!['none','atTime','5min','15min','1hour','1day'].includes(i.alert))return false;
+  if(i.repeatEnd!==undefined&&!validRepeatEnd(i.repeatEnd,i.startDay))return false;
   if(i.occasionType!==undefined&&(!['birthday','anniversary','other'].includes(i.occasionType)||!['gregorian','egyptian'].includes(i.occasionCalendar)))return false;
   if(i.repeat==='custom'&&(!Number.isInteger(i.repeatEvery)||i.repeatEvery<1||i.repeatEvery>MAX_REPEAT_INTERVAL||!CUSTOM_UNITS.includes(i.repeatUnit)))return false;
   if(typeof i.location!=='string'||i.location.length>300||typeof i.notes!=='string'||i.notes.length>4000)return false;
@@ -43,8 +44,25 @@ export function createItem(values){
   calendarId:String(values.calendarId||'personal'),alert:String(values.alert||'none'),repeat:String(values.repeat||'none'),
   ...(values.occasionType?{occasionType:String(values.occasionType),occasionCalendar:String(values.occasionCalendar||'gregorian')}:{}),
   ...(values.repeat==='custom'?{repeatEvery:Number(values.repeatEvery),repeatUnit:String(values.repeatUnit)}:{}),
+  ...(values.repeatEnd?{repeatEnd:copy(values.repeatEnd)}:{}),
   completed:Boolean(values.completed),completedDays:Array.isArray(values.completedDays)?values.completedDays:[],createdAt:now,updatedAt:now
  };
+}
+export function validRepeatEnd(end,startDay){
+ return Boolean(end&&(['never'].includes(end.kind)||
+  (end.kind==='onDate'&&Number.isInteger(end.untilDay)&&end.untilDay>=startDay)||
+  (end.kind==='afterCount'&&Number.isInteger(end.count)&&end.count>=1&&end.count<=999)));
+}
+// Only values submitted by a control replace existing metadata. The same
+// adapter is used by timed items and personal occasions.
+export function editValues(existing,changes,{detachAt}={}){
+ const values={...existing,...changes,alert:changes.alert??existing?.alert??'none'};
+ if(Number.isInteger(detachAt)){
+  delete values.id;delete values.importUID;
+  values.repeat='none';values.repeatEnd={kind:'never'};values.excludedDays=[];
+  values.completed=isCompleted(existing,detachAt);values.completedDays=[];
+ }
+ return values;
 }
 export function updateItem(item,values){return {...item,...values,title:String(values.title??item.title).trim(),updatedAt:new Date().toISOString()};}
 // An exception/completion belongs to an occurrence anchor in a particular
@@ -120,8 +138,45 @@ export function toggleCompleted(item,day){
 }
 
 function monthSerial(e){return e.year*13+(e.month-1);}
+const finiteEnds=new Map();
+export function recurrenceLastDay(item){
+ const end=item.repeatEnd;
+ if(!end||end.kind==='never'||item.repeat==='none')return Infinity;
+ if(end.kind==='onDate')return end.untilDay;
+ if(!validRepeatEnd(end,item.startDay))return -Infinity;
+ const every=item.repeat==='custom'?item.repeatEvery:1;
+ const key=[item.startDay,item.repeat,every,item.repeatUnit,end.count].join(':');
+ if(finiteEnds.has(key))return finiteEnds.get(key);
+ let last=item.startDay;
+ if(item.repeat==='daily'||item.repeat==='egy10'||
+  (item.repeat==='custom'&&['day','decan'].includes(item.repeatUnit))){
+  const step=item.repeat==='egy10'?10:every*(item.repeatUnit==='decan'?10:1);
+  last+=(end.count-1)*step;
+ }else{
+  const base=toEgyptian(item.startDay),civil=new Date(item.startDay*86400000);
+  let generated=0;
+  for(let n=0;generated<end.count&&n<130000;n++){
+   let candidate;
+   if(item.repeat==='gregYearly'){
+    const year=civil.getUTCFullYear()+n;if(year>9999)break;
+    const date=new Date(Date.UTC(year,civil.getUTCMonth(),civil.getUTCDate()));
+    if(date.getUTCMonth()!==civil.getUTCMonth())continue;
+    candidate=Math.floor(date.getTime()/86400000);
+   }else{
+    const monthly=item.repeat==='egyMonthly'||item.repeatUnit==='month';
+    const serial=monthSerial(base)+n*every*(monthly?1:13);
+    const year=Math.floor(serial/13),month=serial%13+1;if(year>9999)break;
+    if(base.day>monthLength(year,month))continue;
+    candidate=toGregorian({year,month,day:base.day});
+   }
+   last=candidate;generated++;
+  }
+ }
+ if(finiteEnds.size>1000)finiteEnds.clear();
+ finiteEnds.set(key,last);return last;
+}
 function isStartOccurrence(item,day){
- if(day<item.startDay||(item.excludedDays||[]).includes(day))return false;
+ if(day<item.startDay||day>recurrenceLastDay(item)||(item.excludedDays||[]).includes(day))return false;
  const delta=day-item.startDay;
  if(item.repeat==='none')return day===item.startDay;
  if(item.repeat==='daily')return true;
@@ -204,7 +259,8 @@ export function itemsInRange(state,start,endExclusive){
 // Explicit maxDays still provides a bounded lookup for callers that need one.
 export function nextOccurrence(item,fromDay,maxDays=366*400){
  if(!Number.isInteger(fromDay)||!Number.isFinite(maxDays)||maxDays<=0)return null;
- const first=Math.max(fromDay,item.startDay),limit=first+maxDays;
+ const first=Math.max(fromDay,item.startDay),limit=Math.min(first+maxDays,recurrenceLastDay(item)+1);
+ if(first>=limit)return null;
  const excluded=new Set(item.excludedDays||[]);
  const usable=day=>day>=first&&day<limit&&!excluded.has(day);
  if(item.repeat==='none')return usable(item.startDay)?item.startDay:null;

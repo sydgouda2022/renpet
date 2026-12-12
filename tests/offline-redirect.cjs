@@ -116,7 +116,7 @@ async function verify(engine,name,setUnavailable,setFreshExecutable){
 }
 async function main(){
  const {server,setUnavailable,setFreshExecutable}=await startServer();
- try{await verify(webkit,'webkit',setUnavailable,setFreshExecutable);await verify(chromium,'chromium',setUnavailable,setFreshExecutable);}
+ try{if(!process.env.RENPET_TEST_ENGINE||process.env.RENPET_TEST_ENGINE==='webkit')await verify(webkit,'webkit',setUnavailable,setFreshExecutable);await verify(chromium,'chromium',setUnavailable,setFreshExecutable);}
  finally{await new Promise(resolve=>server.close(resolve));}
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

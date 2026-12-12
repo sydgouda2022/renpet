@@ -1,3 +1,4 @@
+const auditTools=require('./browser-tools.cjs');
 // Real-person journeys through Renpet, rather than isolated DOM smoke tests.
 // Intended to reveal usability regressions on phone and tablet screens.
 const {chromium}=require('playwright');
@@ -31,13 +32,13 @@ async function main(){
     await step(device,'month to day and back via top-right month name',async()=>{
      await page.locator('.time-panel[data-stream-kind=month]').nth(2).locator('button.date[data-date]').nth(12).click();
      assert.equal(await page.locator('body').getAttribute('data-view'),'day');
-     const month=page.locator('header [data-up-level] .ux-month-value');
+     const month=page.locator('header .period-value');
      assert.ok((await month.innerText()).trim().length>2,'Month name missing');
-     await page.locator('header [data-up-level]').click();
+     await auditTools.upLevel(page);
      assert.equal(await page.locator('body').getAttribute('data-view'),'month');
     });
     await step(device,'full year is reachable and all month tiles tappable',async()=>{
-     await page.locator('header [data-up-level]').click();
+     await auditTools.upLevel(page);
      const current=page.locator('.time-panel[data-stream-kind=year]').nth(1);
      assert.equal(await current.locator('.year-month').count(),12);
      assert.equal(await current.locator('.year-season').count(),3);
@@ -53,10 +54,7 @@ async function main(){
       assert.ok(item.skin.includes('.webp'),'Season artwork must be visible');
       assert.ok(item.nightOpacity<.30,'Night shading should not bury the season colors');
      }
-     if(width<=359){
-      assert.equal(seasonGeometry.compactCellFont,'0px','Tiny Year should show distinct day dots instead of illegible numerals');
-      assert.notEqual(seasonGeometry.compactDot,'none','Tiny Year day dots must be visible');
-     }
+     assert.ok(parseFloat(seasonGeometry.compactCellFont)>=12,'Year preserves readable numbers and scrolls where needed');
      await page.screenshot({path:path.join(out,'real-'+device+'-year.png')});
      await current.locator('[data-open-month="7"]').click();
      assert.equal(await page.locator('body').getAttribute('data-view'),'month');
@@ -68,7 +66,7 @@ async function main(){
      assert.ok(await page.locator('.ux-panel [name=language]').isVisible());
      assert.ok(await page.locator('.ux-panel [name=week]').isVisible());
      assert.ok(await page.locator('.ux-panel [name=gregorian]').count());
-     await page.locator('.ux-panel-backdrop').click({position:{x:5,y:5}});
+     await page.locator('button[data-dismiss-panel]').click();
      assert.equal(await page.locator('.ux-panel').count(),0);
     });
     await step(device,'language switch and week defaults survive refresh',async()=>{
@@ -108,7 +106,7 @@ async function main(){
      await eventBlock.locator('.event-drag').click();
      const editor=page.locator('#event-editor');
      await editor.locator('[name=title]').fill('Cancelled edit '+device);
-     await page.locator('.sheet-overlay').click({position:{x:5,y:5}});
+     await auditTools.cancelEditor(page);
      assert.equal(await page.locator('#event-editor').count(),0);
      assert.equal((await record(page,'scheduler')).items.find(i=>i.id===event.id).title,'User journey '+device);
     });
@@ -126,8 +124,9 @@ async function main(){
      const event=(await record(page,'scheduler')).items.find(x=>x.title==='Updated journey '+device);
      assert.ok(await panel.locator('[data-edit="'+event.id+'"]').count());
      await panel.locator('[data-quick-delete="'+event.id+'"]').click();
+     await page.locator('.app-feedback button').first().click();
      assert.ok(!(await record(page,'scheduler')).items.some(i=>i.id===event.id),'Delete must remove saved item');
-     await page.locator('.ux-panel-backdrop').click({position:{x:5,y:5}});
+     await page.locator('button[data-dismiss-panel]').click();
     });
     await step(device,'custom recurrence every six days remains visible',async()=>{
      await page.locator('header [data-new]').click();
@@ -201,12 +200,12 @@ async function main(){
      await page.locator('header [data-open-panel=settings]').click();
      await page.locator('.ux-panel [name=showHolidays]').uncheck();
      assert.equal((await record(page,'preferences')).showHolidays,false);
-     await page.locator('.ux-panel-backdrop').click({position:{x:5,y:5}});
+     await page.locator('button[data-dismiss-panel]').click();
      assert.ok((await record(page,'scheduler')).items.some(x=>x.id===item.id),
       'Hiding national occasions must not hide or remove personal birthdays');
      await page.locator('header [data-open-panel=settings]').click();
      await page.locator('.ux-panel [name=showHolidays]').check();
-     await page.locator('.ux-panel-backdrop').click({position:{x:5,y:5}});
+     await page.locator('button[data-dismiss-panel]').click();
     });
     await step(device,'create and edit Egyptian-year wedding anniversary',async()=>{
      await page.locator('header [data-new]').click();
@@ -230,7 +229,7 @@ async function main(){
       'Anniversary updated '+device);
     });
     await step(device,'Today returns to the current timeframe',async()=>{
-     await page.locator('header [data-up-level]').click();
+     await auditTools.upLevel(page);
      assert.equal(await page.locator('body').getAttribute('data-view'),'month');
      await page.locator('[data-primary-view=today]').click();
      assert.equal(await page.locator('body').getAttribute('data-view'),'month');
@@ -247,6 +246,7 @@ async function main(){
       page.waitForEvent('download'),panel.locator('[data-backup=export]').click()
      ]);
      assert.match(jsonExport.suggestedFilename(),/^renpet-\d{4}-\d{2}-\d{2}\.json$/,'Local JSON backup should download');
+     await panel.locator('[data-flow-back]').click();
      const [calendarExport]=await Promise.all([
       page.waitForEvent('download'),panel.locator('[data-backup=ics]').click()
      ]);

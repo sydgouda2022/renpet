@@ -2,3 +2,6 @@ dist/
 __pycache__/
 *.pyc
 web/sw.js
+
+renpet-*-evidence/
+test-results/
