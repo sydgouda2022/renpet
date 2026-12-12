@@ -112,3 +112,12 @@ selected part; Enter applies; Escape cancels the picker before closing an editor
 The offline checks distinguish Chromium's disconnected navigation from WebKit's
 cached redirected-shell/origin-server-503 fallback test. They are not a substitute
 for an installed iPhone/iPad PWA in airplane mode.
+
+## Publication decision — 12 December 2026
+
+After the pending manual reviews were disclosed, the repository owner explicitly
+requested: “Integrate the updates and publish it to cloudflare”. That decision is
+recorded for release 8.2.0 in release-readiness.json. It authorizes publication with
+those reviews still pending; it does not claim they passed. Automated deployment
+tests remain mandatory, and strict --require-complete continues to reject pending
+reviews. A future release needs its own review evidence or publication decision.

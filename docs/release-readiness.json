@@ -1,9 +1,28 @@
 {
   "release": "8.2.0",
   "checks": {
-    "coptic_copy": {"status": "pending", "evidence": ""},
-    "egyptian_copy": {"status": "pending", "evidence": ""},
-    "physical_iphone_ipad_and_installed_pwa": {"status": "pending", "evidence": ""},
-    "contrast_zoom_and_assistive_technology": {"status": "pending", "evidence": ""}
+    "coptic_copy": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "egyptian_copy": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "physical_iphone_ipad_and_installed_pwa": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "contrast_zoom_and_assistive_technology": {
+      "status": "pending",
+      "evidence": ""
+    }
+  },
+  "publication_authorization": {
+    "release": "8.2.0",
+    "decision": "publish_with_pending_manual_reviews",
+    "authorized_by": "repository_owner",
+    "instruction": "Integrate the updates and publish it to cloudflare",
+    "date": "2026-12-12"
   }
 }

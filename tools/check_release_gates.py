@@ -1,7 +1,8 @@
 """Validate the audit's explicit language/device release evidence.
 
-Normal CI validates the record without claiming manual passes. Deployment must
-supply --require-complete; the audit requires those human/platform checks first.
+Normal CI validates the record without claiming manual passes. Deployment accepts
+completed reviews or an explicit owner publication decision for this exact release.
+--require-complete remains strict and never treats authorization as review evidence.
 """
 import argparse
 import json
@@ -9,6 +10,7 @@ from pathlib import Path
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--require-complete', action='store_true')
+parser.add_argument('--for-deployment', action='store_true')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 record = json.loads((root / 'docs/release-readiness.json').read_text())
@@ -30,3 +32,13 @@ for name, check in record['checks'].items():
 print(f'Renpet {version}: {len(required) - len(pending)}/{len(required)} manual release checks complete')
 if args.require_complete and pending:
     raise SystemExit('Deployment blocked by the audit release requirements: ' + ', '.join(sorted(pending)))
+
+if args.for_deployment and pending:
+    authorization = record.get('publication_authorization', {})
+    if not (authorization.get('release') == version
+            and authorization.get('decision') == 'publish_with_pending_manual_reviews'
+            and authorization.get('authorized_by') == 'repository_owner'
+            and authorization.get('instruction', '').strip()
+            and authorization.get('date', '').strip()):
+        raise SystemExit('Deployment needs completed reviews or explicit owner authorization for this release')
+    print(f'Owner authorized publication of {version} with pending manual reviews; review statuses remain pending')
