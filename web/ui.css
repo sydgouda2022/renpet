@@ -1568,9 +1568,6 @@ html[data-renpet-layout="tablet-stacked"] .app-shell{
 .ux-toolbar-actions button svg{width:19px;height:19px}
 .ux-timeframe{min-width:0;display:flex;justify-content:flex-end;align-items:center;order:1;font-weight:720}
 .ux-timeframe button{min-width:58px;font-size:16px;padding-inline:7px}
-.ux-timeframe button span{white-space:nowrap}
-.ux-timeframe .ux-year-value,.ux-timeframe .ux-month-value{font-size:clamp(18px,3.5vw,27px);font-weight:800;color:#9b352b}
-.ux-timeframe .ux-year-value .glyph{height:1em}
 .ux-toolbar-head{padding:0 7px 11px!important;min-height:57px}
 .ux-heading{min-width:0}
 .ux-heading h1{font-size:clamp(30px,6vw,43px);line-height:1.08;font-weight:800;color:#9b352b}
@@ -1823,6 +1820,10 @@ body[data-language="egy"] .time-panel .date.chosen .day-number{border-radius:11p
  border:1px solid #d6ba8499;
  background:#fff9e7d9;
 }
+.time-panel[data-stream-kind="year"] .epagomenal-tile.active-month{
+ border-color:#8f653e;
+ background:var(--mint);
+}
 @media(min-width:700px) and (max-width:1023px) and (min-height:560px){
  .time-panel[data-stream-kind="year"] .year-months{
   grid-template-columns:repeat(2,minmax(0,1fr))!important;
@@ -2043,12 +2044,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{
 html body .ux-toolbar{padding: max(env(safe-area-inset-top),8px) max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))!important;background:var(--surface)!important}
 .ux-toolbar-top{direction:ltr;min-height:56px;gap:4px}
 .ux-timeframe{position:relative;max-width:calc(100% - 144px);direction:inherit}
-.ux-timeframe [data-view-menu]{display:flex;flex-direction:column;gap:0;height:auto;min-height:48px;align-items:flex-end;padding:4px 8px!important;max-width:100%;text-align:end}
-.ux-timeframe .period-value{font-size:18px;line-height:1.35;color:var(--ink);white-space:normal;overflow-wrap:anywhere;max-width:100%}
-.ux-timeframe small{font-size:12px;line-height:1.4;color:var(--secondary)}
-.view-menu{position:absolute;inset-inline-end:0;top:100%;min-width:180px;max-width:80vw;border:1px solid var(--control-border);border-radius:16px;background:var(--raised);padding:8px;box-shadow:0 12px 32px #173d3926;z-index:15}
-.view-menu button{width:100%;justify-content:start;min-height:48px!important;color:var(--ink)!important}
-.view-menu [aria-checked=true]{background:var(--mint)!important;font-weight:700}
+.ux-timeframe [data-up-level]{height:auto;min-height:48px;padding:4px 8px;max-width:100%;text-align:end}
+.ux-timeframe .period-value{font-size:18px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere;max-width:100%}
 .ux-bottom{min-height:64px!important;background:var(--surface)!important;border-top:1px solid var(--divider)!important;padding-bottom:max(8px,env(safe-area-inset-bottom))!important}
 .ux-nav-item span{font-size:13px!important;color:var(--ink)!important}
 /* One header/body shell, including Data, festival details and overlap lists. */

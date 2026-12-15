@@ -15,10 +15,18 @@ async function language(page,id){
  await page.locator('button[data-dismiss-panel]').click();
 }
 async function chooseView(page,view){
- if(await page.locator('body').getAttribute('data-view')===view)return;
- await page.locator('[data-view-menu]').click();await page.locator('[data-choose-view="'+view+'"]').click();
+ const current=await page.locator('body').getAttribute('data-view');
+ if(current===view)return;
+ if(view==='year'){
+  if(current==='day')await upLevel(page);
+  await upLevel(page);
+  return;
+ }
+ if(current==='year')await page.locator('[data-open-month][tabindex="0"]').click();
+ else if(current==='day')await upLevel(page);
+ if(view==='day')await page.locator('.date.chosen').click();
 }
-async function upLevel(page){return chooseView(page,await page.locator('body').getAttribute('data-view')==='day'?'month':'year');}
+async function upLevel(page){await page.locator('header [data-up-level]').click();}
 async function cancelEditor(page){
  await page.locator('[data-cancel-editor]').click();
  if(await page.locator('[data-discard-draft]').count())await page.locator('[data-discard-draft]').click();

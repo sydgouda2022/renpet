@@ -5,9 +5,9 @@ Baseline: `0b63e1acb8b08086d6d13ac417224cf302835eb8`.
 This change applies the Renpet exact change specification to the application.
 The three critical failures—editor focus from Appointments, revealing a search
 match, and retaining alarms during unrelated edits—have dedicated regressions.
-The original **32 requirements and 96 acceptance statements** are retained in
-[audit-acceptance.csv](audit-acceptance.csv). Scenario coverage is evidence of the
-listed behavior, not a claim that every manual acceptance statement has passed.
+The [acceptance tracker](audit-acceptance.csv) covers **32 requirements and 96 acceptance statements**.
+R09 reflects the corrected one-tap calendar navigation. The tracker lists automated
+scenarios separately from manual verification.
 
 ## Implementation map
 
@@ -21,7 +21,7 @@ listed behavior, not a claim that every manual acceptance statement has passed.
 | R06 | Serial preference writes; independent external leaves merge; conflicting leaves require a choice; failed writes retain pending values | audit-data; phase-one-data-safety |
 | R07 | Cancel, dirty backdrop protection, Keep editing/Discard, per-type drafts, selection and viewport preservation | audit-experience; calendar-integrity |
 | R08 | Visible alarm offsets; new alarms Off; 00:00 all-day anchor; foreground due engine, persistent delivery ledger, in-app fallback | audit-data; foreground-alerts-browser; foreground-alerts.mjs |
-| R09 | Explicit Day/Month/Year menu, current choice and keyboard behavior; Today preserves view | audit-experience; mobile-ux |
+| R09 | The upper-right month name opens Month, and the year number in Month opens Year. Year displays its number as a label. Navigation retains the current date. | audit-experience; mobile-ux |
 | R10 | Full native Day date and year remain available; Today distinct from selected date; save retains launching surface | audit-experience; midnight-rollover |
 | R11 | 13px secondary dates; wide Month previews; compact seven/ten-day layouts preserve date identity | audit-experience; mobile-ux |
 | R12 | Four Year cards at calendar width ≥700px, two below; minimum numeral size; natural vertical scrolling | audit-experience; seasonal suites |

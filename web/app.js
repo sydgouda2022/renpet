@@ -344,9 +344,14 @@ function syncCalendarTabStops(){
  const focusDay=keyboardMonth?.year===selectedMonth.year&&keyboardMonth?.month===selectedMonth.month?state.keyboardDay:state.focus;
  const selected=dates.find(el=>Number(el.dataset.date)===focusDay);
  if(selected)selected.tabIndex=0;
- const cards=[...root.querySelectorAll('.year-month,.epagomenal-tile')];cards.forEach(el=>el.tabIndex=-1);
- const current=egy(state.focus),focusedMonth=state.keyboardMonth?.year===current.year?state.keyboardMonth:current,card=cards.find(el=>Number(el.dataset.openMonth)===focusedMonth.month&&Number(el.dataset.year||current.year)===current.year);
- if(card)card.tabIndex=0;
+ const current=egy(state.focus);
+ const focusedMonth=state.keyboardMonth?.year===current.year?state.keyboardMonth:current;
+ for(const card of root.querySelectorAll('.year-month,.epagomenal-tile')){
+  const month=Number(card.dataset.openMonth);
+  const inSelectedYear=Number(card.dataset.year)===current.year;
+  card.classList.toggle('active-month',inSelectedYear&&month===current.month);
+  card.tabIndex=inSelectedYear&&month===focusedMonth.month?0:-1;
+ }
 }
 function focusCalendarDay(day){
  state.keyboardDay=clamp(day);
@@ -574,18 +579,21 @@ function headerLabels(){
  return {heading:v==='year'?numHtml(e.year):v==='day'?numHtml(e.day)+' '+safe(monthName(e.month)):safe(monthName(e.month)),
   season:safe(e.month===13?LOCALES[lang()].epagomenal:seasonName(seasonForMonth(e.month),lang()))};
 }
-function periodText(view,day){
- const e=egy(day);return view==='day'?N(e.day)+' '+monthName(e.month)+' '+N(e.year):view==='month'?monthName(e.month)+' '+N(e.year):N(e.year);
+const higherView={day:'month',month:'year'};
+function periodActionLabel(view,date){
+ const locale=LOCALES[lang()];
+ const destination=view==='day'?monthName(date.month):locale.year+' '+N(date.year);
+ return locale.open+' '+destination;
 }
-function periodMarkup(view,day){
- const e=egy(day);return (view==='day'?numHtml(e.day)+' ':'')+(view!=='year'?safe(monthName(e.month))+' ':'')+numHtml(e.year);
+function periodMarkup(view,date){
+ return view==='day'?safe(monthName(date.month)):numHtml(date.year);
 }
 function toolbar(){
- const e=egy(state.focus);
- const period=periodText(state.view,state.focus);
- const viewLabel={day:T().day,month:T().month,year:U('year')}[state.view]||T().month;
- const timeframe='<button type="button" data-view-menu aria-label="'+safe(T().view+' · '+period)+'" aria-haspopup="menu" aria-expanded="'+Boolean(state.viewMenu)+'"><span class="period-value">'+periodMarkup(state.view,state.focus)+'</span><small>'+safe(viewLabel)+' ⌄</small></button>'+
-  (state.viewMenu?'<div class="view-menu" role="menu" aria-label="'+safe(T().view)+'">'+['day','month','year'].map(view=>'<button type="button" role="menuitemradio" aria-checked="'+(state.view===view)+'" data-choose-view="'+view+'">'+safe({day:T().day,month:T().month,year:U('year')}[view])+'</button>').join('')+'</div>':'');
+ const date=egy(state.focus),view=state.view;
+ const period='<span class="period-value">'+periodMarkup(view,date)+'</span>';
+ const timeframe=higherView[view]
+  ? '<button type="button" data-up-level aria-label="'+safe(periodActionLabel(view,date))+'">'+period+'</button>'
+  : period;
  return '<header class="toolbar ux-toolbar"><div class="ux-toolbar-top"><div class="ux-toolbar-actions">'+
   '<button data-search aria-label="'+safe(spoken('search'))+'" aria-expanded="'+state.search+'">'+icon('search')+'</button>'+
   '<button data-new aria-label="'+safe(spoken('add'))+'">'+icon('plus')+'</button>'+
@@ -820,10 +828,12 @@ function updateStreamPosition(main){
  const h=root.querySelector('.ux-heading h1'),p=root.querySelector('.ux-heading p');
  if(h&&h.innerHTML!==heading)h.innerHTML=heading;
  if(p&&p.textContent!==season)p.textContent=season;
- const year=root.querySelector('.ux-year-value');
- if(year&&view==='month')year.innerHTML=numHtml(egy(state.focus).year);
  const period=root.querySelector('.period-value'),e=egy(state.focus);
- if(period){const markup=periodMarkup(view,state.focus);if(period.innerHTML!==markup)period.innerHTML=markup;period.closest('button')?.setAttribute('aria-label',T().view+' · '+periodText(view,state.focus));}
+ if(period){
+  const markup=periodMarkup(view,e);
+  if(period.innerHTML!==markup)period.innerHTML=markup;
+  period.closest('[data-up-level]')?.setAttribute('aria-label',periodActionLabel(view,e));
+ }
  syncCalendarTabStops();
  document.body.dataset.season=seasonForMonth(egy(state.focus).month).id;
 }
@@ -1077,7 +1087,7 @@ function dismissCrowdedGroup(){
 }
 root.addEventListener('click',async ev=>{
  if(ev.target.closest('[data-return-search]')){const back=state.searchReturn;if(back){state.view=back.view;state.focus=back.focus;state.query=back.query;state.search=true;state.searchReturn=null;forceStreamJump=true;render();const results=root.querySelector('.search-results');if(results)results.scrollTop=back.scroll;root.querySelector('[name=query]')?.focus();}return;}
- if(ev.target.closest('[data-view-menu],[data-choose-view],[data-new],[data-search],[data-date],[data-primary-view],[data-open-month],[data-open-panel],[data-appointments]')){state.keyboardDay=null;state.keyboardMonth=null;state.saveNotice=false;root.querySelector('.save-confirmation')?.remove();}
+ if(ev.target.closest('[data-up-level],[data-new],[data-search],[data-date],[data-primary-view],[data-open-month],[data-open-panel],[data-appointments]')){state.keyboardDay=null;state.keyboardMonth=null;state.saveNotice=false;root.querySelector('.save-confirmation')?.remove();}
  const calendarEdit=ev.target.closest('[data-edit-calendar]');if(calendarEdit){state.editCalendar=calendarEdit.dataset.editCalendar;state.deleteCalendar=null;render();return;}
  if(ev.target.closest('[data-calendar-cancel]')){state.editCalendar=null;state.deleteCalendar=null;render();return;}
  if(ev.target.closest('[data-enable-alerts]')){
@@ -1089,8 +1099,6 @@ root.addEventListener('click',async ev=>{
  if(ev.target.closest('[data-close-festival]')){state.festivalDetail=null;render();return;}
  if(ev.target.closest('[data-close-crowded]')){dismissCrowdedGroup();return;}
  if(ev.target.closest('[data-back-settings]')){state.panel='settings';render();return;}
- if(ev.target.closest('[data-view-menu]')){state.viewMenu=!state.viewMenu;render();root.querySelector('.view-menu [aria-checked="true"]')?.focus();return;}
- const choice=ev.target.closest('[data-choose-view]');if(choice){state.view=choice.dataset.chooseView;state.viewMenu=false;state.search=false;forceStreamJump=true;render();root.querySelector('[data-view-menu]')?.focus();return;}
  if(ev.target.closest('[data-keep-editing]')){ev.target.closest('.draft-discard').remove();root.querySelector('[name="title"]')?.focus();return;}
  if(ev.target.closest('[data-discard-draft]')){finishEditor();return;}
  if(ev.target.closest('[data-cancel-editor]')){dismissEditor();return;}
@@ -1212,7 +1220,14 @@ root.addEventListener('click',async ev=>{
   state.focus=clamp(monthStart({year:y,month:m})+Math.min(egy(state.focus).day,monthDays({year:y,month:m}))-1);
   state.view='month';render();return;
  }
- if(b.hasAttribute('data-up-level')||b.hasAttribute('data-open-year')){state.view=state.view==='day'?'month':'year';forceStreamJump=true;render();return;}
+ if(b.hasAttribute('data-up-level')&&higherView[state.view]){
+  state.view=higherView[state.view];
+  state.search=false;
+  forceStreamJump=true;
+  render();
+  (root.querySelector('[data-up-level]')||root.querySelector('#main-content'))?.focus({preventScroll:true});
+  return;
+ }
  if(b.hasAttribute('data-result')){
   const target=schedule.items.find(item=>item.id===b.dataset.searchId);
   if(!target){feedback(U('unavailable'),{error:true});return;}
@@ -1462,9 +1477,6 @@ root.addEventListener('click',ev=>{
  }
 },true);
 root.addEventListener('keydown',ev=>{
- const menu=ev.target.closest('.view-menu');if(menu&&['ArrowDown','ArrowUp','Home','End'].includes(ev.key)){
-  ev.preventDefault();const options=[...menu.querySelectorAll('button')],at=options.indexOf(ev.target),next=ev.key==='Home'?0:ev.key==='End'?options.length-1:(at+(ev.key==='ArrowDown'?1:-1)+options.length)%options.length;options[next].focus();return;
- }
  const cell=ev.target.closest('.date[data-date]');
  if(cell&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(ev.key)){
   ev.preventDefault();let day=Number(cell.dataset.date);const w=Number(cell.closest('[data-week]')?.dataset.week)||week();
@@ -1512,7 +1524,6 @@ root.addEventListener('keydown',ev=>{
  }
 });
 document.addEventListener('click',ev=>{
- if(state.viewMenu&&!ev.target.closest('[data-view-menu],.view-menu')){state.viewMenu=false;render();}
  if(ev.target.closest('.sheet-overlay,[data-cancel-editor],[data-discard-draft],[data-return-search]'))return;
  // Single click-away convention for inline search; dialogs and keyboard
  // have their own backdrops and should not conflict with this handler.
@@ -1524,7 +1535,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tickCalen
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!ev.defaultPrevented){
   const form=root.querySelector('#event-editor');if(form?.querySelector('.time-picker-host:not([hidden])')){ev.preventDefault();closeTimeEditor(form,false,lang());return;}
   if(document.querySelector('#renpet-keyboard:not([hidden])')){ev.preventDefault();closeKeyboard();return;}
-  if(state.viewMenu){state.viewMenu=false;render();root.querySelector('[data-view-menu]')?.focus();return;}
   if(state.festivalDetail){state.festivalDetail=null;render();}
   else if(state.dialog)dismissEditor();
   else if(state.crowdedGroup!==null)dismissCrowdedGroup();

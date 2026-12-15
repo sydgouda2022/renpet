@@ -129,8 +129,10 @@ async function main(){
     // Top right displays the actual month name in the active language.
     const names=await page.evaluate(async()=>(await(await fetch('./data.json')).json()).months.ar);
     const dayMonth=page.locator('header .period-value');
-    assert.ok((await dayMonth.textContent()).includes(names[0]));
-    assert.equal(await page.locator('[data-view-menu]').getAttribute('aria-haspopup'),'menu');
+    assert.equal(await dayMonth.textContent(),names[0]);
+    const parentButton=page.locator('header [data-up-level]');
+    assert.equal(await parentButton.getAttribute('aria-label'),'فتح '+names[0]);
+    assert.equal(await parentButton.getAttribute('aria-haspopup'),null);
     assert.equal(await page.locator('.month-section').count(),0,'iPad Day is independent, without Month panel');
     const dayScene=page.locator('.time-panel[data-stream-kind="day"]').nth(2);
     const dayArt=await dayScene.evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
