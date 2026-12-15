@@ -63,6 +63,24 @@ async function verify(engine){
   const active=page.locator('.date[tabindex="0"]'),first=Number(await active.getAttribute('data-date'));await active.focus();await page.keyboard.press('ArrowLeft');
   assert.equal(Number(await page.locator('.date:focus').getAttribute('data-date')),first+1);assert.equal(await page.locator('body').getAttribute('data-view'),'month');
   await page.keyboard.press('Enter');assert.equal(await page.locator('body').getAttribute('data-view'),'day');passed.push('calendar roving focus and RTL activation');
+  // The period heading opens only the parent period and preserves the selected date.
+  const selectedDay=first+1;
+  const selectedDate=await page.evaluate(async day=>(await import('./calendar.js')).toEgyptian(day),selectedDay);
+  const parent=page.locator('header [data-up-level]');
+  await parent.click();
+  assert.equal(await page.locator('body').getAttribute('data-view'),'month');
+  assert.equal(await page.locator('.date.chosen').getAttribute('data-date'),String(selectedDay));
+  await parent.press('Enter');
+  assert.equal(await page.locator('body').getAttribute('data-view'),'year');
+  assert.equal(await page.locator('.ux-timeframe button').count(),0,'Year displays a plain label');
+  const selectedMonth=page.locator('[data-open-month].active-month');
+  assert.equal(await selectedMonth.getAttribute('data-year'),String(selectedDate.year));
+  assert.equal(await selectedMonth.getAttribute('data-open-month'),String(selectedDate.month));
+  await selectedMonth.click();
+  assert.equal(await page.locator('.date.chosen').getAttribute('data-date'),String(selectedDay));
+  await page.locator('.date.chosen').click();
+  assert.equal(await page.locator('body').getAttribute('data-view'),'day');
+  passed.push('one-tap Day to Month to Year navigation and selected-date round trip');
   // Localized time picker cancel/apply and visible units, without resetting other fields.
   await page.locator('header [data-new]').click();await form.locator('[name=title]').fill('Time draft');
   await form.locator('[data-time-open=start]').click();assert.ok(await form.locator('[data-time-hours] h3').isVisible());
