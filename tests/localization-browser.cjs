@@ -26,6 +26,10 @@ async function scenario(engine){
    await page.locator('[data-backup]').click();
    await page.locator('.renpet-backup-panel').waitFor();
    await check(page,'.renpet-backup-panel',language);
+   await page.locator('[data-backup="import-ics"]').click();
+   await check(page,'.renpet-backup-panel',language);
+   assert.equal(await page.locator('[data-flow-file]').getAttribute('class'),'sr-only');
+   await page.locator('[data-flow-back]').click();
    await page.locator('[data-data-back]').click();
    await page.locator('button[data-dismiss-panel]').click();
    await page.locator('header [data-search]').click();
