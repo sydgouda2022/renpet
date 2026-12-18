@@ -85,7 +85,7 @@ function pageButtons(lang){
 }
 function numberButtons(lang){
  const values=lang==='cop'?COP_NUMBERS:EGY_NUMBERS;
- return '<div class="kb-numbers" aria-label="𓎆 · ⲓ">'+values.map(n=>'<button type="button" class="kb-num" data-kb-insert="'+escape(n.text)+'" title="'+n.value+'" aria-label="'+nativeNumber(n.value,lang)+'">'+n.text+'</button>').join('')+'</div>';
+ return '<div class="kb-numbers" aria-label="'+escape(lang==='cop'?'Ⲛⲓⲱⲡ':'𓏥')+'">'+values.map(n=>'<button type="button" class="kb-num" data-kb-insert="'+escape(n.text)+'" title="'+n.value+'" aria-label="'+nativeNumber(n.value,lang)+'">'+n.text+'</button>').join('')+'</div>';
 }
 function keys(lang){
  const options=lang==='cop'?COPTIC_LETTERS.map(ch=>[upper?ch.toLocaleUpperCase():ch,'']):(catalog.egy?.pages?.[tab]||[]);
@@ -100,9 +100,9 @@ function current(){
 function predictBar(lang){
  const raw=current().raw;
  const options=suggestions(raw,lang,catalog[lang],personal,4,{dialect:copticDialect,previous:contextPrevious()});
- if(!options.length){const model=catalog[lang];return '<div class="kb-suggestions kb-quiet" role="status" lang="ar"><span>'+escape(copy(lang,model?.lexiconError?'keyboardError':model?.lexiconReady?'keyboardReady':'keyboardLoading'))+'</span>'+(model?.lexiconError?'<button type="button" data-kb-retry>'+escape(copy(lang,'retry'))+'</button>':'')+'</div>';}
+ if(!options.length){const model=catalog[lang];return '<div class="kb-suggestions kb-quiet" role="status"><span>'+escape(copy(lang,model?.lexiconError?'keyboardError':model?.lexiconReady?'keyboardReady':'keyboardLoading'))+'</span>'+(model?.lexiconError?'<button type="button" data-kb-retry>'+escape(copy(lang,'retry'))+'</button>':'')+'</div>';}
  return '<div class="kb-suggestions" role="listbox" aria-label="'+escape(copy(lang,'suggestions'))+'">'+options.map((o,i)=>{
-  const source=lang==='cop'?(o.dialects===3?'Ⲥⲁϩⲓⲇⲓⲕⲏ · Ⲃⲟϩⲁⲓⲣⲓⲕⲏ':o.dialects===1?'Ⲥⲁϩⲓⲇⲓⲕⲏ':o.dialects===2?'Ⲃⲟϩⲁⲓⲣⲓⲕⲏ':''):'قاموس المصرية المتأخرة';
+  const source=lang==='cop'?(o.dialects===3?'Ⲥⲁϩⲓⲇⲓⲕⲏ · Ⲃⲟϩⲁⲓⲣⲓⲕⲏ':o.dialects===1?'Ⲥⲁϩⲓⲇⲓⲕⲏ':o.dialects===2?'Ⲃⲟϩⲁⲓⲣⲓⲕⲏ':''):copy(lang,'lateEgyptianDictionary');
   return '<button type="button" role="option" title="'+escape(source)+'" data-kb-pick="'+i+'" aria-selected="'+(i===0)+'"><span>'+escape(o.text)+'</span></button>';
  }).join('')+'</div>';
 }
@@ -118,7 +118,7 @@ function draw(){
   +(lang==='cop'?'<div class="kb-dialects" role="group" aria-label="'+escape(copy(lang,'dialect'))+'">'+[['all','Ⲥ + Ⲃ'],['sahidic','Ⲥⲁϩⲓⲇⲓⲕⲏ'],['bohairic','Ⲃⲟϩⲁⲓⲣⲓⲕⲏ']].map(([id,label])=>'<button type="button" data-kb-dialect="'+id+'" aria-pressed="'+(copticDialect===id)+'" class="'+(copticDialect===id?'selected':'')+'">'+label+'</button>').join('')+'</div>':'')
   +predictBar(lang)+pageButtons(lang)+numberButtons(lang)+keys(lang)
   +'<div class="kb-controls">'+(lang==='cop'?'<button type="button" data-kb-shift aria-pressed="'+upper+'">⇧</button>':'')
-  +'<button type="button" data-kb-insert="،">،</button><button type="button" class="kb-space" data-kb-space aria-label="␣">␣</button>'
+  +'<button type="button" data-kb-insert=",">,</button><button type="button" class="kb-space" data-kb-space aria-label="␣">␣</button>'
   +'<button type="button" data-kb-back aria-label="'+escape(copy(lang,'backspace'))+'">⌫</button></div>';
  // Leave form controls above the dock rather than obscuring them.
  requestAnimationFrame(()=>{if(active?.isConnected)active.scrollIntoView({block:'nearest',behavior:'instant'});});
