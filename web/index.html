@@ -52,22 +52,52 @@
 </style>
 <script>
 (function () {
- let ready = false;
+ // A tiny language-only mirror permits localized boot/recovery before
+ // IndexedDB or the module graph is ready. Preferences remain authoritative.
+ const bootText={
+  ar:{title:'رنبت — التقويم المصري',description:'تقويم للمواعيد والأعياد والفصول المصرية، بالعربية والقبطية والهيروغليفية. يعمل محليًا على جهازك.',loading:'جارٍ تحميل تقويم رنبت',ready:'اكتمل تحميل تقويم رنبت',failed:'تعذّر تشغيل تقويم رنبت',failTitle:'تعذّر تشغيل رنبت',failHelp:'لم يكتمل تحميل التقويم. مواعيدك المحفوظة لم تُحذف.',retry:'إعادة المحاولة',repair:'إصلاح التحديث',update:'تحديث رنبت',skip:'انتقل إلى التقويم'},
+  cop:{title:'Ⲣⲉⲛⲡⲉⲧ · Ⲡⲓϩⲙⲉ ⲛ̀Ⲭⲏⲙⲓ',description:'Ⲡⲓϩⲙⲉ ⲛ̀ⲛⲓⲉⲣⲅⲟⲛ ⲛⲉⲙ ⲛⲓϣⲁⲓ ⲛ̀ⲧⲉ Ⲭⲏⲙⲓ.',loading:'Ⲫⲁⲓ ⲙ̀ⲡⲓϩⲙⲉ Ⲣⲉⲛⲡⲉⲧ…',ready:'Ⲡⲓϩⲙⲉ Ⲣⲉⲛⲡⲉⲧ ϥⲥⲉⲃⲧⲱⲧ',failed:'Ⲙ̀ⲡⲉ Ⲣⲉⲛⲡⲉⲧ ⲟⲩⲱⲛ',failTitle:'Ⲙ̀ⲡⲉ Ⲣⲉⲛⲡⲉⲧ ⲟⲩⲱⲛ',failHelp:'Ⲙ̀ⲡⲉ ⲡⲓϩⲙⲉ ϫⲱⲕ ⲉ̀ⲃⲟⲗ. Ⲛⲉⲕⲉⲣⲅⲟⲛ ⲥⲉⲭⲏ.',retry:'Ⲁⲣⲓ ⲕⲉⲥⲟⲡ',repair:'Ⲥⲟⲩⲧⲉⲛ ⲙ̀ⲡⲓⲉⲕⲇⲟⲥⲓⲥ',update:'Ⲣⲉⲛⲡⲉⲧ ⲙ̀ⲃⲉⲣⲓ',skip:'Ⲙⲁϣⲉ ⲉ̀ⲡⲓϩⲙⲉ'},
+  egy:{title:'𓆳𓏏𓏤 · 𓂝𓂋𓏲𓍼𓏥',description:'𓆳𓏏𓏤 · 𓏏𓏥 · 𓎛𓃀𓎱𓏥 𓈖 𓆎𓅓𓏏𓊖',loading:'𓆳𓏏𓏤 𓋴𓊪𓂧 …',ready:'𓆳𓏏𓏤 𓋴𓊪𓂧 ✓',failed:'𓈖𓈖 𓅱𓊪 𓆳𓏏𓏤',failTitle:'𓈖𓈖 𓅱𓊪 𓆳𓏏𓏤',failHelp:'𓆳𓏏𓏤 𓈖𓈖 𓅓𓎛𓏏 · 𓏏𓏥 ✓',retry:'𓅱𓎛𓅓',repair:'𓋴𓅓𓈖 𓅓𓄿𓏏',update:'𓆳𓏏𓏤 𓅓𓄿𓏏',skip:'𓈙𓅓𓂻 𓆳𓏏𓏤'}
+ };
+ let language='ar';
+ try {const stored=localStorage.getItem('renpet.boot-language');if(Object.hasOwn(bootText,stored))language=stored;}catch{}
+ const t=key=>bootText[language][key];
+ let ready = false, failed = false;
+ function applyLanguage(){
+  document.documentElement.lang=language;
+  document.documentElement.dir=language==='ar'?'rtl':'ltr';
+  if(document.body)document.body.dataset.language=language;
+  const status=document.getElementById('renpet-status');
+  if(status){status.lang=language;status.textContent=t(ready?'ready':failed?'failed':'loading');}
+  const shell=document.querySelector('#app > .loading');
+  if(shell){shell.querySelector('h1').textContent=t('title');shell.querySelector('p').textContent=t('description');document.title=t('title');}
+  const skip=document.querySelector('.skip-to-calendar');if(skip){skip.lang=language;skip.textContent=t('skip');}
+  const update=document.querySelector('[data-boot-update]');if(update){update.textContent=t('update');update.setAttribute('aria-label',t('update'));}
+ }
+ function setLanguage(value){
+  if(!Object.hasOwn(bootText,value))return;
+  language=value;
+  try{localStorage.setItem('renpet.boot-language',language);}catch{}
+  applyLanguage();
+ }
+ document.documentElement.lang=language;
+ document.documentElement.dir=language==='ar'?'rtl':'ltr';
+ document.addEventListener('DOMContentLoaded',applyLanguage,{once:true});
  let timer = null;
  function fail(reason) {
   if (ready) return;
   const el = document.getElementById('app');
   if (!el) return;
   if (el.querySelector('.app-shell')) { ready = true; return; }
+  failed=true;
   const status = document.getElementById('renpet-status');
-  if (status) status.textContent = 'تعذّر تشغيل تقويم رنبت';
+  if (status) {status.lang=language;status.textContent=t('failed');}
   el.innerHTML = '<main class="renpet-startup-failed" id="main-content" tabindex="-1" role="alert">'+
-   '<div style="font-size:44px;color:#176c59" aria-hidden="true">𓆳</div>'+
-   '<h1>تعذّر تشغيل رنبت</h1>'+
-   '<p>لم يكتمل تحميل التقويم. مواعيدك المحفوظة لم تُحذف.</p>'+
-   '<p>Calendar could not finish starting. Your saved appointments have not been deleted.</p>'+
-   '<button type="button" data-retry>إعادة المحاولة · Retry</button>'+
-   (navigator.onLine?'<button type="button" class="secondary" data-repair>إصلاح التحديث · Repair update</button>':'')+
+   '<div style="font-size:44px;color:#176c59" aria-hidden="true">✦</div>'+
+   '<h1>'+t('failTitle')+'</h1>'+
+   '<p>'+t('failHelp')+'</p>'+
+   '<button type="button" data-retry>'+t('retry')+'</button>'+
+   (navigator.onLine?'<button type="button" class="secondary" data-repair>'+t('repair')+'</button>':'')+
    '</main>';
   el.querySelector('[data-retry]').addEventListener('click', function(){location.reload();});
   const repair = el.querySelector('[data-repair]');
@@ -96,8 +126,9 @@
    ready = true;
    clearTimeout(timer);
    const status = document.getElementById('renpet-status');
-   if (status) status.textContent = 'اكتمل تحميل تقويم رنبت';
+   if (status) {status.lang=language;status.textContent=t('ready');}
   },
+  setLanguage: setLanguage,
   fail: fail
  };
  // A previous installed release may serve stale app.js and festival data
@@ -113,8 +144,9 @@
    if (document.querySelector('#event-editor')) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = 'تحديث رنبت · Update Renpet';
-    button.setAttribute('aria-label', 'تحديث رنبت · Update Renpet');
+    button.dataset.bootUpdate='';
+    button.textContent = t('update');
+    button.setAttribute('aria-label', t('update'));
     button.style.cssText = 'position:fixed;z-index:9999;bottom:18px;left:18px;'+
      'padding:12px 18px;border:0;border-radius:12px;background:#176c59;'+
      'color:white;font:600 15px system-ui;box-shadow:0 2px 12px #0003';
@@ -154,7 +186,7 @@
 <body>
 <a class="skip-to-calendar" href="#main-content">تجاوز إلى التقويم</a>
 <div id="app"><main class="loading" id="main-content" tabindex="-1" aria-busy="true">
-<span class="loading-mark" aria-hidden="true">𓆳𓏏𓏤</span>
+<span class="loading-mark" aria-hidden="true">✦</span>
 <h1>رنبت — التقويم المصري</h1>
 <p>تقويم للمواعيد والأعياد والفصول المصرية، بالعربية والقبطية والهيروغليفية. يعمل محليًا على جهازك.</p>
 </main></div>

@@ -2154,3 +2154,19 @@ body.keyboard-open{--renpet-kb-height:min(58dvh,440px)}
 .agenda-period{font-size:20px;line-height:1.5;margin:0 0 16px}
 
 body[data-language=egy] .period-value .glyph,body[data-language=egy] .day-heading-native .glyph{height:36px;max-width:110px;vertical-align:middle}
+
+/* Explanatory copy uses the selected script, not the old Arabic-only font. */
+body[data-language=cop] :is(.notification-fields p,.all-day-alert-help,.draft-discard,.event-error,.app-feedback,.renpet-backup-panel,.renpet-startup-failed,.renpet-startup-failed button,#app>.loading,.skip-to-calendar){
+ font-family:Coptic,system-ui,sans-serif;
+}
+body[data-language=egy] :is(.notification-fields p,.all-day-alert-help,.draft-discard,.event-error,.app-feedback,.renpet-backup-panel,.renpet-startup-failed,.renpet-startup-failed button,#app>.loading,.skip-to-calendar){
+ font-family:RenpetEgyptian,system-ui,sans-serif;
+}
+body[data-language=egy] :is(.notification-fields p,.all-day-alert-help,.draft-discard,.event-error,.app-feedback,.renpet-backup-body p,.preferences-page h2,.preferences-page p){
+ font-size:clamp(17px,3.5vw,21px);line-height:1.6;overflow-wrap:anywhere;
+}
+
+/* Keep the app-provided file action localized; the actual OS file browser
+   is still native and retains standard keyboard and assistive access. */
+.localized-file-picker{display:inline-flex;position:relative;align-items:center;justify-content:center;min-height:44px;max-width:100%;padding:10px 14px;border:1px solid var(--control-border);border-radius:12px;background:var(--raised);color:var(--primary);cursor:pointer;overflow-wrap:anywhere}
+.localized-file-picker:focus-within{outline:2px solid var(--focus);outline-offset:2px}

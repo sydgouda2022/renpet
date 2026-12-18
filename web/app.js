@@ -83,7 +83,7 @@ async function saveScheduler(next){
  }catch(error){
   console.error('Renpet could not save appointments',error);
   if(error instanceof StorageConflictError)
-   feedback('تغيرت المواعيد في نافذة أخرى. احتُفظ بمسودتك ولم تُستبدل البيانات الأحدث.',{error:true});
+   feedback(U('schedulerConflict'),{error:true});
   return false;
  }
 }
@@ -236,7 +236,7 @@ function repeatEndValue(form,startDay){
 }
 function alertFields(item){
  const labels={none:T().none,atTime:U('atTime'),'5min':U('before5'),'15min':U('before15'),'1hour':U('beforeHour'),'1day':U('beforeDay')};
- return '<section class="notification-fields"><label>'+safe(T().alert)+'<select name="alert">'+Object.entries(labels).map(([value,label])=>'<option value="'+value+'" '+((item?.alert||'none')===value?'selected':'')+'>'+safe(label)+'</option>').join('')+'</select></label><p lang="ar">'+safe(U('notificationHelp'))+'</p><p class="all-day-alert-help" lang="ar">'+safe(U('midnight'))+'</p></section>';
+ return '<section class="notification-fields"><label>'+safe(T().alert)+'<select name="alert">'+Object.entries(labels).map(([value,label])=>'<option value="'+value+'" '+((item?.alert||'none')===value?'selected':'')+'>'+safe(label)+'</option>').join('')+'</select></label><p>'+safe(U('notificationHelp'))+'</p><p class="all-day-alert-help">'+safe(U('midnight'))+'</p></section>';
 }
 const itemCache=new Map(),festivalCache=new Map();
 const festivalsOn=day=>{if(!prefs.showHolidays)return [];if(!festivalCache.has(day))festivalCache.set(day,festivalHitsForDay(day,festivalCatalog));return festivalCache.get(day);};
@@ -532,13 +532,13 @@ function listView(){
 
 function settingsView(){
  return '<section class="page preferences-page"><h2>'+safe(U('display'))+'</h2><div class="settings-group">'+
- '<label>'+safe(T().language)+'<select name="language">'+Object.entries(LOCALES).map(([id,v])=>'<option value="'+id+'" '+(id===lang()?'selected':'')+'>'+safe(v.name)+'</option>').join('')+'</select></label>'+
+ '<label>'+safe(T().language)+'<select name="language">'+Object.keys(LOCALES).map(id=>'<option value="'+id+'" '+(id===lang()?'selected':'')+'>'+safe(U({ar:'languageAr',cop:'languageCop',egy:'languageEgy'}[id]))+'</option>').join('')+'</select></label>'+
  '<label>'+safe(T().gregorian)+'<input type="checkbox" name="gregorian" '+(prefs.gregorian?'checked':'')+'></label>'+
  '<label>'+safe(T().dynamicLighting)+'<input type="checkbox" name="dynamicLighting" '+(prefs.dynamicLighting?'checked':'')+'></label>'+
  '</div><h2>'+safe(U('schedule'))+'</h2><div class="settings-group"><label>'+safe(T().publicHolidays)+'<input type="checkbox" name="showHolidays" '+(prefs.showHolidays?'checked':'')+'></label>'+
  '<label>'+safe(T().weekLength)+'<select name="week">'+[7,10].map(n=>'<option value="'+n+'" '+(n===week()?'selected':'')+'>'+N(n)+'</option>').join('')+'</select></label>'+
- '</div>'+(festivalLoadError?'<p class="festival-load-notice" role="status" lang="ar">تعذر تحميل قائمة المناسبات المصرية. التقويم والمواعيد يعملان بصورة طبيعية. <button type="button" data-retry-festivals>إعادة محاولة تحميل المناسبات</button></p>':'')+
- '<h2>'+safe(U('storage'))+'</h2><p class="offline-status" role="status" lang="ar">'+safe(U(offlineState))+'</p><button type="button" data-offline-retry>'+safe(U('retry'))+'</button><button type="button" data-enable-alerts>'+safe(U('enableAlerts'))+'</button><p lang="ar">'+safe(U('notificationHelp'))+'</p><div class="settings-actions"><button data-open-panel="calendars">'+safe(T().manage)+' <span>›</span></button>'+
+ '</div>'+(festivalLoadError?'<p class="festival-load-notice" role="status">'+safe(U('festivalError'))+' <button type="button" data-retry-festivals>'+safe(U('festivalRetry'))+'</button></p>':'')+
+ '<h2>'+safe(U('storage'))+'</h2><p class="offline-status" role="status">'+safe(U(offlineState))+'</p><button type="button" data-offline-retry>'+safe(U('retry'))+'</button><button type="button" data-enable-alerts>'+safe(U('enableAlerts'))+'</button><p>'+safe(U('notificationHelp'))+'</p><div class="settings-actions"><button data-open-panel="calendars">'+safe(T().manage)+' <span>›</span></button>'+
  '<button data-backup>'+safe(T().dataAndBackup)+' <span>›</span></button></div>'+
  '<p class="build-label">'+safe(T().version)+' '+safe(data.version)+'</p></section>';
 }
@@ -549,7 +549,7 @@ function managerView(){
   const count=a.items.filter(i=>i.calendarId===c.id).length;
   return '<div class="calendar-entry"><div class="cal-row"><input type="checkbox" aria-label="'+safe(T().view+' · '+calName(c))+'" data-visible="'+safe(c.id)+'" '+(c.visible!==false?'checked':'')+'><span class="color-dot" style="background:'+safe(c.color)+'"></span><span>'+safe(calName(c))+'</span><button type="button" data-edit-calendar="'+safe(c.id)+'" aria-label="'+safe(T().moreOptions+' · '+calName(c))+'">'+safe(T().moreOptions)+'</button></div>'+
    (editing?'<form class="calendar-edit" novalidate data-calendar-form="'+safe(c.id)+'"><label>'+safe(T().name)+'<input name="name" required maxlength="80" value="'+safe(calName(c))+'"></label><label>'+safe(T().color)+'<input name="color" type="color" value="'+safe(c.color)+'"></label><button class="primary" type="submit">'+safe(T().save)+'</button><button type="button" data-calendar-cancel>'+safe(T().cancel)+'</button><button type="button" class="delete" data-remove-cal="'+safe(c.id)+'" '+(a.calendars.length<=1?'disabled':'')+'>'+safe(T().delete)+'</button></form>':'')+
-   (deleting?'<form novalidate data-calendar-delete="'+safe(c.id)+'"><p lang="ar">'+safe(U('deleteCalendar'))+' · '+count+'</p><label>'+safe(U('destination'))+'<select name="destination" required><option value="">—</option>'+a.calendars.filter(other=>other.id!==c.id).map(other=>'<option value="'+safe(other.id)+'">'+safe(calName(other))+'</option>').join('')+'</select></label><p class="calendar-move-summary" aria-live="polite"></p><button type="submit" class="delete">'+safe(T().delete)+'</button><button type="button" data-calendar-cancel>'+safe(T().cancel)+'</button></form>':'')+'</div>';
+   (deleting?'<form novalidate data-calendar-delete="'+safe(c.id)+'"><p>'+safe(U('deleteCalendar'))+' · '+count+'</p><label>'+safe(U('destination'))+'<select name="destination" required><option value="">—</option>'+a.calendars.filter(other=>other.id!==c.id).map(other=>'<option value="'+safe(other.id)+'">'+safe(calName(other))+'</option>').join('')+'</select></label><p class="calendar-move-summary" aria-live="polite"></p><button type="submit" class="delete">'+safe(T().delete)+'</button><button type="button" data-calendar-cancel>'+safe(T().cancel)+'</button></form>':'')+'</div>';
  }).join('')+'</div><form id="new-calendar" class="settings-group" novalidate><label>'+safe(T().newCalendar)+'<input name="name" required maxlength="80" placeholder="'+safe(T().name)+'"></label><label>'+safe(T().color)+'<input type="color" name="color" value="#176c59"></label><button class="primary" type="submit">'+safe(T().add)+'</button></form></section>';
 }
 
@@ -604,7 +604,7 @@ function toolbar(){
 }
 
 function searchResults(){
- if(!state.query.trim())return '<p class="empty" lang="ar">'+safe(U('noQuery'))+'</p>';
+ if(!state.query.trim())return '<p class="empty">'+safe(U('noQuery'))+'</p>';
  return searchItems(schedule,state.query).slice(0,60).map(i=>{
   // A recurring result should take the user to the next live occurrence,
   // not to a distant original start date. Reuse the scheduler's calendar
@@ -613,7 +613,7 @@ function searchResults(){
   const target=occurrence??i.startDay,e=egy(target);
   const label=N(e.day)+' '+monthName(e.month)+' '+N(e.year)+(prefs.gregorian?' · '+greg(target):'');
   return '<button data-result="'+target+'" data-search-id="'+safe(i.id)+'"><strong>'+safe(i.title)+'</strong><small>'+safe(label)+'</small></button>';
- }).join('')||'<p class="empty" lang="ar">'+safe(U('noMatches'))+'</p>';
+ }).join('')||'<p class="empty">'+safe(U('noMatches'))+'</p>';
 }
 function dateFields(d,prefix=''){
  const e=egy(d);
@@ -892,8 +892,9 @@ function render(){
  itemCache.clear();festivalCache.clear();
  document.documentElement.lang=LOCALES[lang()].html;
  document.documentElement.dir=lang()==='ar'?'rtl':'ltr';
- document.title='Renpet · '+T().date;
- const skip=document.querySelector('.skip-to-calendar');if(skip){skip.textContent=T().view+' · '+T().date;skip.lang=LOCALES[lang()].html;}
+ document.title=LOCALES[lang()].brand+' · '+T().date;
+ globalThis.RenpetBoot?.setLanguage?.(lang());
+ const skip=document.querySelector('.skip-to-calendar');if(skip){skip.textContent=U('skipToCalendar');skip.lang=LOCALES[lang()].html;}
  document.body.dataset.language=lang();
  document.body.dataset.season=seasonForMonth(egy(state.focus).month).id;
  document.body.dataset.view=state.view;
@@ -1322,7 +1323,11 @@ root.addEventListener('change',async ev=>{
   syncRepeatPreview(el.form);syncRepeatEnd(el.form);return;
  }
  if(['repeatEvery','repeatUnit'].includes(el.name)&&el.closest('#event-editor')){syncRepeatPreview(el.form);syncRepeatEnd(el.form);return;}
- if(el.name==='language'&&LOCALES[el.value])prefs.language=el.value;
+ if(el.name==='language'&&LOCALES[el.value]){
+  const oldFeedback=document.querySelector('.app-feedback');
+  if(oldFeedback){oldFeedback.dispatchEvent(new Event('dismiss'));oldFeedback.remove();}
+  prefs.language=el.value;
+ }
  else if(el.name==='gregorian')prefs.gregorian=el.checked;
  else if(el.name==='dynamicLighting')prefs.dynamicLighting=el.checked;
   else if(el.name==='showHolidays')prefs.showHolidays=el.checked;
@@ -1572,7 +1577,7 @@ async function processForegroundAlerts(){
   const message=(missed?U('missed'):U('alertsDue'))+' · '+due.map(alert=>alert.item.title).join(' · ');
   feedback(message);
   if(typeof Notification!=='undefined'&&Notification.permission==='granted'){
-   try{new Notification('Renpet',{body:message,tag:'renpet-foreground'});}catch{/* In-app fallback remains visible. */}
+   try{new Notification(LOCALES[lang()].brand,{body:message,tag:'renpet-foreground',lang:lang(),dir:lang()==='ar'?'rtl':'ltr'});}catch{/* In-app fallback remains visible. */}
   }
  }catch(error){console.warn('Renpet foreground alerts unavailable',error);}
  finally{alertCheckRunning=false;}
@@ -1609,9 +1614,11 @@ async function init(){
   scheduleRevision=recordRevision('scheduler');
   const savedPrefs=await readRecord('preferences');
   preferencesRevision=recordRevision('preferences');
+  if(savedPrefs&&LOCALES[savedPrefs.language])prefs.language=savedPrefs.language;
+  globalThis.RenpetBoot?.setLanguage?.(lang());
   if(persisted!==undefined){
    if(!validateSchedulerData(persisted)){
-    showSchedulerRecovery(root,persisted);
+    showSchedulerRecovery(root,persisted,lang());
     return;
    }
    schedule=persisted;
